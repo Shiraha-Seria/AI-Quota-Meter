@@ -1,0 +1,27 @@
+{
+  "refresh_interval_seconds": 180,
+  "cache_ttl_seconds": 60,
+  "agy_bin": "",
+  "codex_bin": "",
+  "ollama_base_url": "http://127.0.0.1:11434",
+  "ollama_target_model": "",
+  "codex_cache_path": "",
+  "budget_json_path": "",
+  "portraits_dir": "",
+  "enable_cloud_probes": true,
+  "subscriptions": [
+    {
+      "name": "Example Pro Plan (Annual)",
+      "provider": "gemini",
+      "plan": "Annual Pro",
+      "billing_cycle": "annual",
+      "start_date": "2026-01-01",
+      "renew_date": "2027-01-01",
+      "billing_currency": "USD",
+      "billing_amount": 199,
+      "estimate_cny": 1400,
+      "monthly_estimate_cny": 117,
+      "note": "Replace with your own local subscription note. Never commit private config.json."
+    }
+  ]
+}

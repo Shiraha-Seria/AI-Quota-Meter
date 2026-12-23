@@ -1,0 +1,14 @@
+{
+  "version": "1.0.0",
+  "name": "ai-quota-meter",
+  "description": "Read-only multi-model quota meter and Codex CLI custom statusline provider for Gemini (Antigravity), Codex (GPT), and Local Ollama.",
+  "license": "MIT",
+  "keywords": ["quota", "statusline", "mcp", "codex", "antigravity", "ollama"],
+  "interface": {
+    "displayName": "AI Quota Meter",
+    "shortDescription": "Live read-only Gemini, Codex, and Ollama quota statusline & MCP tool",
+    "category": "Developer Tools",
+    "capabilities": ["Read"],
+    "logo": "./assets/logo.svg"
+  }
+}

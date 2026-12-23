@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+
+# User-local private configuration, billing records, and custom portraits
+config.json
+local.config.json
+*.local.json
+portraits/
+!portraits/.gitkeep
+assets/portraits/
+*.sqlite
+*.sqlite3
+*.db
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.log
+*.tmp

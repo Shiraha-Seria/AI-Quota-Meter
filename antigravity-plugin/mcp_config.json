@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "ai-quota-meter": {
+      "command": "python",
+      "args": ["-X", "utf8", "${PLUGIN_ROOT}/server/mcp_server/server.py"]
+    }
+  }
+}
