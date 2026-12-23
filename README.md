@@ -68,10 +68,17 @@ codex mcp add ai_quota_meter -- python3 -X utf8 /absolute/path/to/ai-quota-meter
 ```
 然后在 Codex CLI 中运行 `/statusline` → **Choose a status line provider** → 选择 **AI Quota Meter**。
 
-### 3. 运行独立桌面置顶小窗
+### 3. 运行独立桌面置顶小窗（含自启动选项）
+手动启动：
 ```bash
 python desktop-widget/meter_widget.pyw
 ```
+**可选双自启动**（自带 Windows 命名互斥锁，多端同时拉起也只显示 1 个窗口）：
+- **随 Windows 开机自启动**（无黑框闪现）：
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File .\scripts\install_windows_startup.ps1
+  ```
+- **随 Codex / Antigravity MCP 启动自动弹出小窗**：在你的用户私有 `config.json` 中设置 `"auto_start_desktop_widget": true`（开源版默认 `false`，不打扰只需面板/状态栏的用户）。
 
 ### 4. 配置本地订阅参考 / 自定义头像（可选，仅本机保存）
 复制 `config.example.json` 到用户私有配置路径：

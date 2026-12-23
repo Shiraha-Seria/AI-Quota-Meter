@@ -9,6 +9,7 @@
   "budget_json_path": "",
   "portraits_dir": "",
   "enable_cloud_probes": true,
+  "auto_start_desktop_widget": false,
   "subscriptions": [
     {
       "name": "Example Pro Plan (Annual)",

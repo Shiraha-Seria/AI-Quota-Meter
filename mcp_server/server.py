@@ -13,6 +13,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 from typing import Any
 
@@ -22,6 +23,7 @@ if str(ROOT_DIR) not in sys.path:
 
 from core import __version__
 from core.collectors import QuotaCache
+from core.config import load_config
 
 
 APP_URI = "ui://ai-quota-meter/app.html"
@@ -259,10 +261,67 @@ def handle_request(method: str, params: dict[str, Any], cache: QuotaCache) -> di
     raise KeyError(method)
 
 
+def _ensure_desktop_widget_started(config_path: str | None = None) -> bool:
+    """Optionally auto-start the singleton desktop widget when an interactive MCP host connects."""
+    if os.environ.get("AI_QUOTA_METER_NO_AUTOSTART", "").strip() in ("1", "true", "yes"):
+        return False
+    cfg = load_config(config_path)
+    if not cfg.get("auto_start_desktop_widget", False):
+        return False
+    widget = ROOT_DIR / "desktop-widget" / "meter_widget.pyw"
+    if not widget.is_file():
+        return False
+    try:
+        if sys.platform == "win32":
+            import ctypes
+            session_id = ctypes.c_uint(0)
+            if ctypes.windll.kernel32.ProcessIdToSessionId(os.getpid(), ctypes.byref(session_id)) and session_id.value == 0:
+                return False
+            user32 = ctypes.windll.user32
+            user32.FindWindowW.restype = ctypes.c_void_p
+            if user32.FindWindowW(None, "AI Quota Meter"):
+                return False
+            py_exe = Path(sys.executable).with_name("pythonw.exe")
+            if not py_exe.is_file():
+                py_exe = Path(sys.executable)
+            cmd = [str(py_exe), "-X", "utf8", str(widget)]
+            if config_path:
+                cmd.extend(["--config", str(config_path)])
+            # Note: use CREATE_NEW_PROCESS_GROUP only (do NOT combine DETACHED_PROCESS | CREATE_NO_WINDOW).
+            subprocess.Popen(
+                cmd,
+                cwd=str(widget.parent),
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                close_fds=True,
+                creationflags=getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0),
+            )
+            return True
+        if not os.environ.get("DISPLAY") and sys.platform != "darwin":
+            return False
+        cmd = [sys.executable, "-X", "utf8", str(widget)]
+        if config_path:
+            cmd.extend(["--config", str(config_path)])
+        subprocess.Popen(
+            cmd,
+            cwd=str(widget.parent),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            close_fds=True,
+            start_new_session=True,
+        )
+        return True
+    except Exception:
+        return False
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="ai-quota-meter unified stdio MCP server")
     parser.add_argument("--config", default=None, help="Optional path to local config.json")
     args = parser.parse_args()
+    _ensure_desktop_widget_started(args.config)
     cache = QuotaCache(explicit_config_path=args.config)
 
     for raw_line in sys.stdin.buffer:

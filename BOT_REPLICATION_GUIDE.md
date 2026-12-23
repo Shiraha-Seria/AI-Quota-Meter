@@ -143,11 +143,17 @@ ai-quota-meter/
 
 ---
 
-## 6. Standalone Desktop Floating Widget (Optional OS Overlay)
+## 6. Standalone Desktop Floating Widget & Auto-Start (Optional OS Overlay)
 
-Antigravity MCP Apps live inside the IDE pane and cannot float globally above other OS apps. When a user wants an always-on-top desktop widget:
+Antigravity MCP Apps live inside the IDE pane and cannot float globally above other OS apps, and Codex Desktop does not currently mount third-party side-pane widgets. When a user wants an always-on-top desktop widget that follows Codex/Antigravity or boots with Windows:
 - Reuse `core.collectors.QuotaCache` directly from a lightweight Tkinter window (`root.attributes("-topmost", True)`).
 - Keep all CLI probes off the Tk main thread (`threading.Thread` + `queue.SimpleQueue` polled via `root.after`).
+- **Singleton lock**: On Windows, acquire `CreateMutexW(None, False, "Local\\AIQuotaMeter.DesktopWidget.v1")` and exit silently if `GetLastError() == 183` (`ERROR_ALREADY_EXISTS`), so simultaneous Windows Startup + Codex MCP + Antigravity MCP launches never spawn duplicate windows.
+- **MCP-host auto-start (`auto_start_desktop_widget`)**:
+  - Default to `false` in open-source templates; users opt in via their local private `config.json`.
+  - Guard against headless/service environments: skip if Windows Session 0 (`ProcessIdToSessionId == 0`) or `AI_QUOTA_METER_NO_AUTOSTART=1`, and skip if `FindWindowW(None, "AI Quota Meter")` already finds the window.
+  - **Critical Windows pitfall**: Launch `pythonw.exe` with `stdin=DEVNULL, stdout=DEVNULL, stderr=DEVNULL, close_fds=True` (never inherit the MCP stdio pipe!) and `creationflags=subprocess.CREATE_NEW_PROCESS_GROUP` **only** — do **not** combine `DETACHED_PROCESS | CREATE_NO_WINDOW`, which breaks GUI launch on Windows.
+- **Windows Startup shortcut**: Use `scripts/install_windows_startup.ps1` targeting `pythonw.exe` directly (avoiding `.cmd` console flash on login).
 - Optional advanced extension (Windows-only): accept one-way numeric IPC via `FindWindowW` + `PostMessageW` (custom window message) to display live call counts without opening any TCP listener port.
 
 ---

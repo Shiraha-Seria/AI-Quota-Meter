@@ -43,6 +43,9 @@ def audit_repo_hygiene() -> None:
 
 
 def verify_mcp_stdio() -> None:
+    import os
+    env = dict(os.environ)
+    env["AI_QUOTA_METER_NO_AUTOSTART"] = "1"
     proc = subprocess.Popen(
         [sys.executable, "-X", "utf8", str(SERVER_PY)],
         stdin=subprocess.PIPE,
@@ -50,6 +53,7 @@ def verify_mcp_stdio() -> None:
         stderr=subprocess.PIPE,
         text=True,
         encoding="utf-8",
+        env=env,
     )
     assert proc.stdin and proc.stdout
 
@@ -145,7 +149,10 @@ def verify_manifests() -> None:
     assert cdx_plugin["name"] == "ai-quota-meter"
     cdx_mcp = json.loads((REPO_ROOT / "codex-plugin" / ".mcp.json").read_text("utf-8"))
     assert "ai_quota_meter" in cdx_mcp["mcpServers"]
-    print("[PASS] Antigravity & Codex manifests valid.")
+    cfg_example = json.loads((REPO_ROOT / "config.example.json").read_text("utf-8"))
+    assert cfg_example.get("auto_start_desktop_widget") is False
+    assert (REPO_ROOT / "scripts" / "install_windows_startup.ps1").is_file()
+    print("[PASS] Antigravity & Codex manifests and autostart config valid.")
 
 
 if __name__ == "__main__":

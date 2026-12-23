@@ -237,13 +237,41 @@ class DesktopMeter:
         self.footer.configure(text=f"只读本地采集 · 更新于 {data.get('collected_at', '--')}")
 
 
+def _acquire_singleton_lock():
+    """Prevent duplicate desktop widget instances when launched by Startup + MCP hosts."""
+    if sys.platform != "win32":
+        return None
+    try:
+        import ctypes
+        kernel32 = ctypes.windll.kernel32
+        kernel32.CreateMutexW.restype = ctypes.c_void_p
+        handle = kernel32.CreateMutexW(None, False, "Local\\AIQuotaMeter.DesktopWidget.v1")
+        if handle and kernel32.GetLastError() == 183:  # ERROR_ALREADY_EXISTS
+            kernel32.CloseHandle(handle)
+            return False
+        return handle
+    except Exception:
+        return None
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="ai-quota-meter standalone desktop widget")
     parser.add_argument("--config", default=None, help="Optional path to local config.json")
     args = parser.parse_args()
-    root = tk.Tk()
-    DesktopMeter(root, config_path=args.config)
-    root.mainloop()
+    lock_handle = _acquire_singleton_lock()
+    if lock_handle is False:
+        return
+    try:
+        root = tk.Tk()
+        DesktopMeter(root, config_path=args.config)
+        root.mainloop()
+    finally:
+        if lock_handle and sys.platform == "win32":
+            try:
+                import ctypes
+                ctypes.windll.kernel32.CloseHandle(lock_handle)
+            except Exception:
+                pass
 
 
 if __name__ == "__main__":

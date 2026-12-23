@@ -25,6 +25,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "budget_json_path": "",
     "portraits_dir": "",
     "enable_cloud_probes": True,
+    "auto_start_desktop_widget": False,
     "subscriptions": [],
 }
 
@@ -76,6 +77,8 @@ def load_config(explicit_path: str | Path | None = None) -> dict[str, Any]:
         cfg["ollama_base_url"] = host.rstrip("/")
     if os.environ.get("AI_QUOTA_METER_LOCAL_ONLY", "").strip() in ("1", "true", "yes"):
         cfg["enable_cloud_probes"] = False
+    if os.environ.get("AI_QUOTA_METER_AUTO_START_WIDGET", "").strip() in ("1", "true", "yes"):
+        cfg["auto_start_desktop_widget"] = True
 
     cfg["refresh_interval_seconds"] = max(30, int(cfg.get("refresh_interval_seconds") or 180))
     cfg["cache_ttl_seconds"] = max(15, int(cfg.get("cache_ttl_seconds") or 60))
