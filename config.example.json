@@ -10,19 +10,7 @@
   "portraits_dir": "",
   "enable_cloud_probes": true,
   "auto_start_desktop_widget": false,
-  "subscriptions": [
-    {
-      "name": "Example Pro Plan (Annual)",
-      "provider": "gemini",
-      "plan": "Annual Pro",
-      "billing_cycle": "annual",
-      "start_date": "2026-01-01",
-      "renew_date": "2027-01-01",
-      "billing_currency": "USD",
-      "billing_amount": 199,
-      "estimate_cny": 1400,
-      "monthly_estimate_cny": 117,
-      "note": "Replace with your own local subscription note. Never commit private config.json."
-    }
-  ]
+  "subscriptions": [],
+  "show_codex_activity": false,
+  "plan_labels": {}
 }

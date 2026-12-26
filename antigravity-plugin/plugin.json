@@ -1,8 +1,8 @@
 {
   "name": "ai-quota-meter",
   "displayName": "AI Quota Meter",
-  "version": "1.0.0",
-  "description": "Read-only multi-model quota & subscription dashboard for Antigravity Gemini, OpenAI Codex, and Local Ollama via MCP App.",
+  "version": "1.1.0",
+  "description": "Quota dashboard with automatic plan detection and local display preferences for Antigravity Gemini, ChatGPT (Codex), and Local Ollama via MCP App.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "打开模型额度面板查看 Gemini、Codex 和本地 Ollama 当前状态",

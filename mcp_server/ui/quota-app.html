@@ -29,12 +29,12 @@
     --text-primary: var(--color-text-primary, #0f172a);
     --text-secondary: var(--color-text-secondary, #475569);
     --border-primary: var(--color-border-primary, rgba(15, 23, 42, 0.12));
-    --ok: var(--color-text-success, #0d9488);
-    --warn: var(--color-text-warning, #d97706);
+    --ok: var(--color-text-success, #0f766e);
+    --warn: var(--color-text-warning, #b45309);
     --danger: var(--color-text-danger, #dc2626);
     --info: var(--color-text-info, #2563eb);
-    --accent-gem: #9333ea;
-    --accent-gpt: #059669;
+    --accent-gem: #7e22ce;
+    --accent-gpt: #047857;
     --accent-oll: #2563eb;
   }
   * { box-sizing: border-box; }
@@ -94,7 +94,7 @@
     font-size: 12px;
     font-weight: 600;
     cursor: pointer;
-    transition: background 0.15s ease, border-color 0.15s ease;
+    transition: border-color 0.15s ease;
   }
   button:hover:not(:disabled) {
     background: var(--bg-tertiary);
@@ -110,7 +110,7 @@
   }
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    grid-template-columns: repeat(2,minmax(0,1fr));
     gap: 10px;
   }
   .card {
@@ -151,6 +151,12 @@
     font-size: 11px;
     color: var(--text-secondary);
   }
+  button.provider-sub {
+    display:block; text-align:left; white-space:normal; overflow-wrap:anywhere; max-width:100%;
+    line-height:1.45; padding:1px 0; font-weight:500; background:transparent; border:0;
+    color:var(--text-secondary);
+  }
+  button.provider-sub:hover,button.provider-sub:focus-visible { color:var(--info); text-decoration:underline; background:transparent; }
   .metric {
     font-size: 24px;
     font-weight: 800;
@@ -237,18 +243,98 @@
     flex-wrap: wrap;
   }
   .hidden { display: none !important; }
+  body { font-variant-numeric: tabular-nums; }
+  .shell { padding: 12px; }
+  .brand svg { color: var(--accent-gpt); }
+  .header { margin-bottom: 10px; }
+  .controls { gap: 3px; }
+  button { font: 600 12px/1.4 var(--font); padding: 5px 9px; }
+  button:focus-visible, summary:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+  .grid { gap: 8px; }
+  .card, .sub-card { min-width: 0; padding: 12px 13px; gap: 10px; overflow-wrap: anywhere; }
+  .card-head { gap: 9px; }
+  .card-head .identity { flex: 1; min-width: 0; }
+  .avatar { height: 37px; width: 37px; }
+  .metric { font-size: 22px; font-weight: 670; white-space: nowrap; }
+  .bar-track { height: 4px; }
+  .limits { display: grid; grid-template-columns: auto 1fr auto; gap: 5px 9px; color: var(--text-secondary); font-size: 12px; align-items: baseline; }
+  .limits b { font-weight: 600; color: var(--text-primary); }
+  .limits .reset { text-align: right; }
+  .local, .perf { grid-column: 1/-1; }
+  .local { display: flex; gap: 8px; align-items: center; padding: 1px 4px; color: var(--text-secondary); font-size: 12px; }
+  .local .avatar { width: 28px; height: 28px; }
+  .local strong { color: var(--text-primary); }
+  .local span:last-child { margin-left: auto; font-weight: 600; }
+  .perf { background: var(--bg-secondary); border: 1px solid var(--border-primary); border-radius: 12px; padding: 12px; }
+  .perf-title, .legend { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px; }
+  .perf-title span, .legend, .kpis span, .muted { color: var(--text-secondary); font-size: 11px; }
+  .kpis { display: grid; grid-template-columns: 1.05fr 1fr 1fr; gap: 5px; padding: 10px 0 8px; }
+  .kpis > div { display:grid; gap: 2px; }
+  .kpis b { font-size: 17px; font-weight: 650; }
+  .kpis:not(.timing) > div:first-child b { color: var(--accent-gpt); }
+  .kpis > div:last-child { justify-items: end; }
+  .kpis > div:nth-child(2) { justify-items: center; }
+  .kpis.timing { padding: 6px 0; }
+  .kpis.timing b { font-size: 13px; }
+  .perf .legend { margin-top: 9px; }
+  .spark { display:block; width:100%; height:48px; color:var(--accent-gpt); margin:5px 0; }
+  .perf summary { cursor:pointer; list-style:none; padding-top:8px; color:var(--text-secondary); display:flex; justify-content:space-between; font-size:12px; }
+  .perf summary::-webkit-details-marker { display:none; }
+  .perf summary::after { content:'详情 ＋'; color:var(--info); }
+  .perf details[open] summary::after { content:'收起 −'; }
+  .sub-head { flex-wrap:wrap; }
+  .sub-price { font-size:12px; }
+  .footer { padding-top: 7px; margin-top: 10px; }
+  @media(max-width:494px) {
+    .grid { grid-template-columns: minmax(0,1fr); }
+  }
+  @media(max-width:340px) {
+    .shell { padding:8px; } .controls { gap:2px; } button { padding:4px 7px; }
+    .card { padding:10px; } .metric { font-size:19px; } .kpis b { font-size:15px; }
+    .limits { font-size:11px; gap:4px; } .local { gap:4px; }
+    .pill { display:none; }
+  }
+
+  .plan-top, .plan-id, .choices, .plan-actions { display:flex; align-items:center; flex-wrap:wrap; gap:7px; }
+  .plan-top, .plan-id { justify-content:space-between; }
+  .plan-title { display:flex; align-items:center; gap:9px; min-width:0; }
+  .plan-title .avatar { width:30px; height:30px; }
+  .plan-title b, .plan-headline { font-size:13px; font-weight:650; }
+  .plan-title small { display:block; color:var(--text-secondary); font-size:11px; }
+  .plan-value { font-size:16px; overflow-wrap:anywhere; }
+  .plan-setting { background:var(--bg-secondary); border:1px solid var(--border-primary); border-radius:12px; padding:12px; display:grid; gap:9px; min-width:0; }
+  .plan-note { color:var(--text-secondary); font-size:12px; overflow-wrap:anywhere; }
+  .plan-setting button, #identifyPlans { font-size:12px; font-weight:550; }
+  .plan-setting .save { background:var(--accent-gpt); color:var(--bg-primary); border-color:transparent; }
+  .plan-setting .save:hover:not(:disabled) { opacity:.86; }
+  .fields { display:grid; grid-template-columns:minmax(0,1fr) minmax(90px,auto); align-items:end; gap:6px; }
+  .fields label, .custom-name { display:grid; font-size:11px; gap:4px; color:var(--text-secondary); min-width:0; }
+  input,select { width:100%; min-width:0; font:inherit; font-size:13px; border:1px solid var(--border-primary); background:var(--bg-primary); color:var(--text-primary); padding:7px 5px; border-radius:7px; }
+  input:focus-visible,select:focus-visible { outline:2px solid var(--info); }
+  .plan-actions .auto { margin-right:auto; padding-left:3px; padding-right:3px; color:var(--info); border-color:transparent; }
+  .plan-flash { color:var(--ok); font-size:12px; overflow-wrap:anywhere; }
+  .plan-flash:empty { display:none; }
+  .plan-flash.bad { color:var(--danger); }
+  .plan-title>div:last-child { min-width:0; }
+  @media(max-width:305px) {
+    .fields { grid-template-columns:1fr; }
+    .plan-actions button { padding:5px; }
+    .plan-setting { padding:10px; }
+    .plan-title .avatar { display:none; }
+  }
+
 </style>
 </head>
 <body>
   <div class="shell" id="root">
     <div class="header">
       <div class="brand">
-        <h1>AI Quota Meter</h1>
-        <span class="pill" id="modeBadge">只读本地 MCP</span>
+        <h1>模型额度</h1>
+        <span class="pill" id="modeBadge">本机显示</span>
       </div>
       <div class="controls">
-        <button id="tabQuota" class="active" type="button">额度监控</button>
-        <button id="tabSubs" type="button">订阅参考</button>
+        <button id="tabQuota" class="active" type="button">额度</button>
+        <button id="tabSubs" type="button">订阅</button>
         <button id="btnRefresh" type="button">刷新</button>
       </div>
     </div>
@@ -258,7 +344,7 @@
 
     <div class="footer">
       <span id="statusText">正在连接宿主…</span>
-      <span>订阅金额仅留本机视图，不发送给大模型</span>
+      <span>剩余额度 · 本地时间重置</span>
     </div>
   </div>
 
@@ -312,7 +398,7 @@
       const timer = setTimeout(() => {
         pending.delete(id);
         reject(new Error('timeout'));
-      }, 25000);
+      }, 42000);
       pending.set(id, { resolve, reject, timer });
       post({ jsonrpc: '2.0', id, method, params });
     });
@@ -345,81 +431,240 @@
     return '<div class="avatar" style="color:' + color + '">' + (EMBLEMS[key] || EMBLEMS.ollama) + '</div>';
   }
 
-  function renderQuota() {
-    const p = (state.payload && state.payload.providers) || {};
-    const portraits = (state.payload && state.payload.portraits) || {};
-    const gem = p.gemini || {};
-    const cdx = p.codex || {};
-    const oll = p.ollama || {};
+  const isNum = Number.isFinite;
+  const pct = v => isNum(v) ? v + '%' : '—';
+  const digits = v => !isNum(v) ? '—' : v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v >= 1000 ? (v / 1000).toFixed(1) + 'K' : String(v);
+  const duration = v => !isNum(v) ? '—' : v < 60 ? v.toFixed(1)+'s' : v < 3600 ? Math.floor(v/60)+'m '+Math.floor(v%60)+'s' : Math.floor(v/3600)+'h '+Math.floor(v/60%60)+'m';
+  const timeText = t => Number.isFinite(new Date(t).getTime()) ? new Date(t).toTimeString().slice(0,8) : '—';
+  const track = (v, color) => '<div class="bar-track"><div class="bar-fill" style="width:' + (isNum(v) ? Math.min(100,Math.max(v,0)) : 0) + '%;background:' + color + '"></div></div>';
 
-    const cloudCard = (key, title, subtitle, color, info) => {
-      const eff = info.effective_remaining_percent;
-      const effTxt = typeof eff === 'number' ? eff + '%' : (info.status === 'paused' ? '已暂停' : '--');
-      const barPct = typeof eff === 'number' ? Math.max(0, Math.min(100, eff)) : 0;
-      const valColor = pctColor(eff, color);
-      const w = info.windows || {};
-      const wk = w.weekly || {};
-      const fh = w['5h'] || {};
-      return (
-        '<div class="card">' +
-          '<div class="card-head">' +
-            avatarHtml(key, color, portraits) +
-            '<div><div class="provider-title">' + esc(title) + '</div>' +
-            '<div class="provider-sub">' + esc(info.source || subtitle) + '</div></div>' +
-          '</div>' +
-          '<div class="metric" style="color:' + valColor + '">' + esc(effTxt) + '</div>' +
-          '<div class="bar-track"><div class="bar-fill" style="width:' + barPct + '%;background:' + valColor + '"></div></div>' +
-          '<div class="rows">' +
-            '<div class="row"><span>周剩余 / 重置</span><strong>' +
-              esc(typeof wk.remaining_percent === 'number' ? wk.remaining_percent + '%' : '--') +
-              ' · ' + esc(wk.resets_local || '--') + '</strong></div>' +
-            '<div class="row"><span>5h 剩余 / 重置</span><strong>' +
-              esc(typeof fh.remaining_percent === 'number' ? fh.remaining_percent + '%' : '--') +
-              ' · ' + esc(fh.resets_local || '--') + '</strong></div>' +
-          '</div>' +
-        '</div>'
-      );
-    };
-
-    const ollReady = !!oll.ready;
-    const ollColor = ollReady ? 'var(--accent-oll)' : 'var(--text-secondary)';
-    const ollCard = (
-      '<div class="card">' +
-        '<div class="card-head">' +
-          avatarHtml('ollama', ollColor, portraits) +
-          '<div><div class="provider-title">Local Ollama</div>' +
-          '<div class="provider-sub">127.0.0.1:11434</div></div>' +
-        '</div>' +
-        '<div class="metric" style="color:' + ollColor + '">' + (ollReady ? '本机就绪' : '离线') + '</div>' +
-        '<div class="bar-track"><div class="bar-fill" style="width:' + (ollReady ? 100 : 0) + '%;background:' + ollColor + '"></div></div>' +
-        '<div class="rows">' +
-          '<div class="row"><span>已安装模型</span><strong>' + esc(oll.model_count || 0) + ' 个</strong></div>' +
-          '<div class="row"><span>云额度消耗</span><strong>0（本机）</strong></div>' +
-        '</div>' +
-      '</div>'
-    );
-
-    elQuota.innerHTML =
-      cloudCard('gemini', 'Gemini', 'Antigravity CLI', 'var(--accent-gem)', gem) +
-      cloudCard('gpt', 'GPT (Codex)', 'Codex app-server', 'var(--accent-gpt)', cdx) +
-      ollCard;
+  function spark(rows) {
+    const valid = rows.map(r=>r[1]).filter(isNum);
+    if (!valid.length) return '<div class="muted">等候完整样本</div>';
+    const min = Math.min(...valid), max = Math.max(...valid);
+    let path = '', move = true;
+    const dots = rows.map((r,i)=>{
+      const v = r[1];
+      if (!isNum(v)) { move=true; return ''; }
+      const x = 4 + i*292/Math.max(1,rows.length-1);
+      const y = min===max ? 24 : 43 - 38*(v-min)/(max-min);
+      path += (move ? 'M' : 'L')+x+','+y;
+      move = false;
+      return '<path d="M'+x+' '+y+'v.01" stroke="currentColor" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"><title>'+v+' tok/s</title></path>';
+    }).join('');
+    return '<svg class="spark" viewBox="0 0 300 48" preserveAspectRatio="none" role="img" aria-label="最近完成轮次的整轮吞吐趋势">'+
+      '<path d="M0 6H300 M0 24H300 M0 42H300" stroke="var(--border-primary)" fill="none"/>'+
+      '<path d="'+path+'" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/>'+ dots +'</svg>';
   }
 
+  function renderActivity() {
+    const host = document.getElementById('activity');
+    if (!host) return;
+    const a = state.payload?.activity || {};
+    const rows = Array.isArray(a.recent) ? a.recent.filter(Array.isArray).slice(-10) : [];
+    const times = rows.map(x=>x[0]).filter(isNum);
+    const rates = rows.map(x=>x[1]).filter(isNum);
+    const stat = (name, value) => '<div><span>'+name+'</span><b>'+value+'</b></div>';
+    const clock = a.at ? timeText(a.at*1000) : '';
+    const label = !a.at ? '等待读数' : !a.active ? '上轮' : Date.now()/1000-a.at > 45 ? '等待用量' : '进行中';
+    const markup = '<div class="perf-title"><strong>Codex · 最近活跃对话</strong><span>'+label+' '+clock+'</span></div>'+
+      '<div class="kpis">'+stat('整轮 tok/s',digits(a.rate))+stat('缓存命中',pct(a.cache))+stat('上下文',pct(a.context))+'</div>'+
+      track(a.context, a.context>=90 ? 'var(--warn)' : 'var(--accent-oll)')+
+      '<details '+ (state.open ? 'open' : '') +'><summary>已完成 '+digits(a.rounds)+' 轮 · 输出 '+digits(a.output)+' tok</summary>'+
+      '<div class="legend"><span>近 '+rows.length+' 轮 · tok/s</span><span>峰值 '+(rates.length ? digits(Math.max(...rates)) : '—')+'</span></div>'+
+      spark(rows)+'<div class="kpis timing">'+stat('整轮用时',duration(a.duration))+stat('工具用时',duration(a.tools))+
+      stat('近轮均时',duration(times.length ? times.reduce((a,b)=>a+b,0)/times.length : null))+'</div>'+
+      '<div class="legend"><span>上下文</span><span>'+digits(a.used)+' / '+digits(a.limit)+' tok</span></div>'+
+      '<div class="legend">整轮吞吐含工具等待。缓存和上下文按最近一次用量计算。</div></details>';
+    const focused = host.querySelector('summary') === document.activeElement;
+    host.innerHTML = markup;
+    const details = host.querySelector('details');
+    details.addEventListener('toggle', () => { if (details.isConnected) state.open = details.open; });
+    if (focused) host.querySelector('summary').focus({preventScroll:true});
+  }
+
+  function renderQuota() {
+    const p = state.payload?.providers || {};
+    const pics = state.payload?.portraits || {};
+    const plans = {...state.payload?.plan_labels};
+    for (const s of state.payload?.subscriptions || []) {
+      if (!state.payload?.plan_sources && s.plan && !plans[s.provider]) {
+        const caption = String(s.plan).replace(/^(年费|月费)\s*/,'');
+        plans[s.provider] = caption+(s.billing_cycle==='annual' ? '（年）' : s.billing_cycle==='monthly' ? '（月）' : '');
+      }
+    }
+    const cloudCard = (key, name, color) => {
+      const info = p[key] || {};
+      const windows = info.windows || {};
+      const pctLeft = info.effective_remaining_percent;
+      const expired = w => !!w?.resets_at && new Date(w.resets_at).getTime() <= Date.now();
+      const stale = Date.now()-Date.parse(info.updated_at) >= 900000 || Object.values(windows).some(w=>expired(w) && w.remaining_percent === pctLeft);
+      const v = stale ? null : pctLeft;
+      const label = info.status==='paused' ? '已暂停' : stale ? '待更新' : pct(v);
+      const row = (period, w) => {
+        const old = expired(w) || Date.now()-Date.parse(info.updated_at)>=900000;
+        const reset = old ? '待更新' : !w?.resets_local || w.resets_local==='--' ? '未报告' : w.resets_local;
+        const tint = isNum(v) && v===w?.remaining_percent && !old ? color : 'var(--text-secondary)';
+        return '<span>'+period+'</span><b>'+pct(old ? null : w?.remaining_percent)+'</b>'+
+          '<span class="reset" style="color:'+tint+'">'+esc(reset)+'</span>';
+      };
+      const sub = state.payload?.plan_sources
+        ? '<button class="provider-sub" type="button" data-plan="'+key+'" aria-label="编辑 '+name+' 订阅显示" title="点击编辑套餐">'+esc(plans[key] || '未识别 · 点击填写')+'</button>'
+        : '<div class="provider-sub">'+esc(plans[key] || '订阅额度')+'</div>';
+      return '<section class="card"><div class="card-head">'+avatarHtml(key==='codex' ? 'gpt' : key, color, pics)+
+        '<div class="identity"><div class="provider-title">'+name+'</div>'+sub+'</div>'+
+        '<div class="metric" style="color:'+pctColor(v,color)+'">'+label+'</div></div>'+
+        track(v,pctColor(v,color))+'<div class="limits">'+row('周',windows.weekly)+row('5h',windows['5h'])+'</div></section>';
+    };
+    const local = p.ollama || {};
+    const ready = local.ready === true;
+    elQuota.innerHTML = cloudCard('gemini','Gemini','var(--accent-gem)')+
+      cloudCard('codex','ChatGPT','var(--accent-gpt)')+
+      '<div class="local">'+avatarHtml('ollama','var(--accent-oll)',pics)+'<strong>Ollama</strong>'+
+      '<span>'+digits(local.model_count)+' 个模型</span><span style="color:'+(ready?'var(--ok)':'var(--text-secondary)')+'">'+
+      (ready?'本机就绪':'未就绪')+'</span></div>'+
+      (state.payload?.activity_enabled ? '<section id="activity" class="perf"></section>' : '');
+    renderActivity();
+  }
+
+  const planNames = {gemini:'Gemini', codex:'ChatGPT'};
+  const sourceNames = {manual:'手动填写', provider:'自动识别', reference:'本机订阅参考', unknown:'服务未报告'};
+  function message(body, bad=false) {
+    const label = document.getElementById('planMessage');
+    if (!label) return;
+    label.classList.toggle('bad',bad);
+    label.textContent = body;
+    reportSize();
+  }
+
+  function planPanel(data) {
+    if (!data.plan_sources) {
+      return '<div class="plan-note">连接新版服务后可自动识别或填写套餐。旧连接请重连 AI Quota Meter。</div>';
+    }
+    const choices = Object.keys(planNames).map(key => {
+      const label = data.plan_labels?.[key] || '';
+      const source = data.plan_sources[key];
+      const color = key==='gemini' ? 'var(--accent-gem)' : 'var(--accent-gpt)';
+      const icon = avatarHtml(key==='codex' ? 'gpt' : key, color, data.portraits || {});
+      const header = '<div class="plan-title">'+icon+'<div><b>'+planNames[key]+'</b><small>'+
+        (sourceNames[source] || '未识别')+'</small></div></div>';
+      const reported = data.automatic_plans?.[key];
+      const hint = source==='manual' && reported && reported!==label ?
+        '<span class="plan-note">恢复自动后显示 '+esc(reported)+'</span>' : '';
+      return '<section class="plan-setting" data-provider="'+key+'"><div class="plan-id">'+header+
+        '<button type="button" data-edit="'+key+'" aria-label="修改 '+planNames[key]+' 套餐">'+
+        (label?'修改':'填写')+'</button></div><b class="plan-value" style="color:'+color+'">'+
+        esc(label || '未识别')+'</b>'+hint+'</section>';
+    }).join('');
+    return '<div class="plan-top"><b class="plan-headline">订阅显示</b><button id="identifyPlans" type="button">重新识别</button></div>'+
+      '<div class="plan-note">手动填写优先。只修改本机显示，不会变更实际订阅。</div>'+
+      '<div id="planMessage" class="plan-flash" role="status" aria-live="polite"></div>'+choices;
+  }
+
+  function editPlan(key) {
+    const data = state.payload;
+    const box = elSubs.querySelector('[data-provider="'+key+'"]');
+    if (!box || state.editing || state.saving) return;
+    const value = data.plan_labels?.[key] || '';
+    const cycle = value.endsWith('（月）') ? 'monthly' : value.endsWith('（年）') ? 'annual' : '';
+    const name = cycle ? value.slice(0,-3) : value;
+    const plans = data.plan_choices?.[key] || [];
+    state.editing = true;
+    message('');
+    elSubs.querySelectorAll('[data-edit],#identifyPlans').forEach(b => b.disabled=true);
+    box.querySelector('[data-edit]').classList.add('hidden');
+    box.querySelector('.plan-value').remove();
+    box.querySelector('.plan-note')?.remove();
+    const option = (val,title) => '<option value="'+esc(val)+'">'+esc(title)+'</option>';
+    box.insertAdjacentHTML('beforeend',
+      '<div class="fields"><label>套餐<select id="planSelect">'+option('', '请选择')+
+      plans.map(v=>option(v,v)).join('')+option('_custom','自定义…')+'</select></label>'+
+      '<label>周期<select id="planCycle">'+option('','不标注')+option('monthly','月付')+option('annual','年付')+'</select></label></div>'+
+      '<label class="custom-name hidden">自定义套餐<input id="customName" maxlength="20" autocomplete="off" placeholder="填写套餐名称"></label>'+
+      '<div class="plan-actions">'+(data.plan_sources[key]==='manual'?'<button type="button" class="auto" id="planAuto">恢复自动</button>':'')+
+      '<button type="button" id="planCancel">取消</button><button class="save" type="button" id="planSave">保存</button></div>');
+    const sel=box.querySelector('#planSelect');
+    const period=box.querySelector('#planCycle');
+    const custom=box.querySelector('#customName');
+    sel.value = !name ? '' : plans.includes(name) ? name : '_custom';
+    custom.value = sel.value==='_custom' ? name : '';
+    period.value = cycle;
+    function showCustom(focus=false) {
+      custom.parentElement.classList.toggle('hidden',sel.value!=='_custom');
+      if (focus && sel.value==='_custom') custom.focus();
+      reportSize();
+    }
+    showCustom();
+    box.oninput=()=>message('');
+    sel.onchange=()=>showCustom(true);
+    sel.focus();
+    function cancel() {
+      if (state.saving) return;
+      state.editing=false;
+      render();
+    }
+    async function save(auto=false) {
+      if (state.saving) return;
+      if (state.busy) { message('正在更新额度，请稍候再保存。'); return; }
+      const input=sel.value==='_custom' ? custom.value.trim() : sel.value;
+      if (!auto && !input) { message('请选择或填写套餐名称。',true); return; }
+      const args=auto ? {provider:key,mode:'auto'} : {provider:key,mode:'manual',name:input,cycle:period.value};
+      state.saving=true;
+      elRefresh.disabled=true;
+      box.querySelectorAll('button,input,select').forEach(el=>el.disabled=true);
+      try {
+        const result=await request('tools/call',{name:'app_set_subscription',arguments:args});
+        if (result?.isError || !result?.structuredContent?.plan_sources) throw new Error('save');
+        Object.assign(state.payload,result.structuredContent);
+        state.editing=false;
+        render();
+        message(planNames[key]+(auto?' 已恢复自动识别':' 已保存在本机'));
+      } catch (_) {
+        message('未确认保存，请检查套餐名称和配置权限，或重连新版服务。',true);
+        box.querySelectorAll('button,input,select').forEach(el=>el.disabled=false);
+      } finally {
+        state.saving=false;
+        elRefresh.disabled=false;
+      }
+    }
+    box.querySelector('#planCancel').onclick=cancel;
+    box.querySelector('#planSave').onclick=()=>save();
+    const reset=box.querySelector('#planAuto');
+    if (reset) reset.onclick=()=>save(true);
+    box.onkeydown=e=>{
+      if (e.key==='Escape') cancel();
+      if (e.key==='Enter' && e.target===custom && !e.isComposing) save();
+    };
+  }
+
+  elQuota.addEventListener('click',e=>{
+    const target=e.target.closest('button[data-plan]');
+    if (!target) return;
+    state.tab='subs';
+    render();
+    if (!state.editing) editPlan(target.dataset.plan);
+  });
+
+  elSubs.addEventListener('click',e=>{
+    const target=e.target.closest('button');
+    if (!target || target.disabled) return;
+    if (target.dataset.edit) editPlan(target.dataset.edit);
+    if (target.id==='identifyPlans') refresh(true,true);
+  });
+
   function renderSubs() {
+    if (state.editing) return;
+    const panel=planPanel(state.payload || {});
     const subs = (state.payload && state.payload.subscriptions) || [];
     if (!subs.length) {
-      elSubs.innerHTML =
-        '<div class="empty">' +
-        '<strong>暂无本地订阅参考</strong><br/>' +
-        '在你的用户私有配置文件 <code>config.json</code> 中添加 <code>subscriptions</code> 或 <code>budget_json_path</code> 即可仅在本机面板查看订阅日期与价格参考（绝不提交到 Git，也不会发送给模型）。' +
-        '</div>';
+      elSubs.innerHTML = panel;
       return;
     }
-    elSubs.innerHTML = subs.map((s) => {
+    elSubs.innerHTML = panel + '<b class="plan-headline">本机账单参考</b>' + subs.map((s) => {
       const accent = s.provider === 'gemini' ? 'var(--accent-gem)' : s.provider === 'codex' ? 'var(--accent-gpt)' : 'var(--info)';
-      const cycle = s.billing_cycle === 'annual' ? '年' : '月';
+      const cycle = s.billing_cycle === 'annual' ? '年' : s.billing_cycle === 'monthly' ? '月' : '';
       let price = typeof s.billing_amount === 'number'
-        ? (s.billing_currency ? s.billing_currency + ' ' : '') + s.billing_amount.toLocaleString() + '/' + cycle
+        ? (s.billing_currency ? s.billing_currency + ' ' : '') + s.billing_amount.toLocaleString() + (cycle ? '/'+cycle : '')
         : '--';
       if (typeof s.estimate_cny === 'number') {
         price += ' ≈ ¥' + Math.round(s.estimate_cny).toLocaleString();
@@ -436,7 +681,7 @@
           '</div>' +
           '<div class="rows">' +
             (period ? '<div class="row"><span>订阅周期 / 续费参考</span><strong>' + esc(period) + '</strong></div>' : '') +
-            '<div class="row"><span>计费周期</span><strong>' + (s.billing_cycle === 'annual' ? '年付' : '月付') + '</strong></div>' +
+            '<div class="row"><span>计费周期</span><strong>' + (cycle ? cycle+'付' : '未标注') + '</strong></div>' +
           '</div>' +
           (s.note ? '<div class="sub-note">' + esc(s.note) + '</div>' : '') +
         '</div>'
@@ -452,27 +697,57 @@
     renderQuota();
     renderSubs();
     if (state.payload && state.payload.collected_at) {
-      elStatus.textContent = '更新于 ' + state.payload.collected_at;
+      elStatus.textContent = '更新于 ' + timeText(state.payload.collected_at);
     }
     reportSize();
   }
 
-  async function refresh(force) {
-    if (state.busy) return;
+  async function updateActivity() {
+    if (document.hidden || state.tab !== 'quota' || state.busy || state.measuring || !state.payload?.activity_enabled) return;
+    state.measuring = true;
+    try {
+      const res = await request('tools/call', {name:'app_refresh_meter', arguments:{activity_only:true}});
+      if (!state.busy && res?.structuredContent) {
+        const local = res.structuredContent;
+        state.payload.activity = local.activity || {};
+        if (local.activity_enabled === false) {
+          state.payload.activity_enabled = false;
+          renderQuota();
+        } else renderActivity();
+      }
+    } catch (_) {
+      state.payload.activity = {};
+      renderActivity();
+    } finally {
+      state.measuring = false;
+    }
+  }
+
+  async function refresh(force,identify=false) {
+    if (state.busy || state.saving) {
+      if (identify) message('正在更新额度，请稍候再识别。');
+      return;
+    }
     state.busy = true;
+    if (identify) message('正在按本机配置查询…');
     elRefresh.disabled = true;
     elRefresh.textContent = '刷新中…';
     elStatus.textContent = '正在读取本机只读接口…';
     try {
       const res = await request('tools/call', {
         name: 'app_refresh_meter',
-        arguments: { force: !!force }
+        arguments: identify ? {force:true,identify:true} : {force:!!force}
       });
-      if (res && res.structuredContent) {
-        state.payload = res.structuredContent;
-      }
+      if (res?.isError || !res?.structuredContent?.providers) throw new Error('refresh');
+      state.payload = res.structuredContent;
       render();
+      if (identify) {
+        const auto = state.payload?.automatic_plans || {};
+        const found = Object.keys(planNames).map(k=>planNames[k]+' '+(auto[k] || '未报告'));
+        message(found.join(' · ')+(state.payload?.cloud_enabled===false?'（云查询已关闭）':''));
+      }
     } catch (err) {
+      if (identify) message('未能重新识别，保留上次显示。',true);
       elStatus.textContent = '本地刷新失败（保留上次数据）';
     } finally {
       state.busy = false;
@@ -481,11 +756,12 @@
     }
   }
 
-  elTabQuota.addEventListener('click', () => { state.tab = 'quota'; render(); });
+  elTabQuota.addEventListener('click', () => { state.tab = 'quota'; render(); updateActivity(); });
   elTabSubs.addEventListener('click', () => { state.tab = 'subs'; render(); });
   elRefresh.addEventListener('click', () => refresh(true));
 
   window.addEventListener('message', (event) => {
+    if (event.source !== window.parent) return;
     const msg = event.data;
     if (!msg || typeof msg !== 'object' || msg.jsonrpc !== '2.0') return;
 
@@ -509,11 +785,11 @@
     }
 
     if (msg.method === 'ui/notifications/tool-result') {
-      if (msg.params && msg.params.structuredContent) {
-        state.payload = Object.assign({}, state.payload || {}, msg.params.structuredContent);
-        render();
-      }
-      refresh(false);
+      // Some hosts also notify on our app-only polls. Never turn a local sample into a full refresh.
+      const incoming = msg.params?.structuredContent;
+      if (!incoming?.providers) return;
+      state.payload = Object.assign({}, state.payload || {}, incoming);
+      render();
     }
   });
 
@@ -526,7 +802,7 @@
     try {
       const initRes = await request('ui/initialize', {
         protocolVersion: '2026-01-26',
-        appInfo: { name: 'AI Quota Meter', version: '1.0.0' },
+        appInfo: { name: 'AI Quota Meter', version: '1.1.0' },
         appCapabilities: { availableDisplayModes: ['inline'] }
       });
       if (initRes && initRes.hostContext) {
@@ -535,7 +811,13 @@
       notify('ui/notifications/initialized', {});
       await refresh(false);
       if (state.autoTimer) clearInterval(state.autoTimer);
-      state.autoTimer = setInterval(() => refresh(false), 180000);
+      state.autoTimer = setInterval(() => {
+        if (!document.hidden) refresh(false);
+      }, Math.max(30000,(state.payload?.refresh_interval_seconds || 180)*1000));
+      setInterval(updateActivity, 5000);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) refresh(false);
+      });
     } catch (_) {
       elStatus.textContent = '独立预览模式（等待 MCP 宿主连接）';
     }

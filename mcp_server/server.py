@@ -2,7 +2,7 @@
 
 Supports both:
 1. Antigravity MCP Apps (`ui://ai-quota-meter/app.html`, aux_pane + global entrypoints,
-   plus `visibility: ["app"]` app-only local refresh tool so billing/subscription details
+   plus `visibility: ["app"]` app-only local refresh and label tools so subscription details
    never enter the LLM context).
 2. Codex CLI custom statusline (`ui://ai-quota-meter/statusline` returning a theme-native
    JSON UI tree with non-blocking cached quota probes).
@@ -36,7 +36,7 @@ TOOLS = [
         "name": "open_quota_meter",
         "title": "AI Quota Meter",
         "description": (
-            "Open the read-only multi-model quota dashboard (Gemini / Codex / Local Ollama). "
+            "Open the AI Quota Meter dashboard (Gemini / ChatGPT / Local Ollama). "
             "Returns only high-level quota percentages to the model; local subscription references "
             "stay inside the isolated UI via app-only calls."
         ),
@@ -67,11 +67,31 @@ TOOLS = [
             "type": "object",
             "properties": {
                 "force": {"type": "boolean"},
+                "activity_only": {"type": "boolean"},
+                "identify": {"type": "boolean"},
             },
         },
         "_meta": {
             "ui": {"visibility": ["app"]},
         },
+    },
+    {
+        "name": "app_set_subscription",
+        "title": "Set a local plan label",
+        "description": "Change one local display label only, on explicit request from the subscription editor.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "provider": {"type": "string", "enum": ["gemini", "codex"]},
+                "mode": {"type": "string", "enum": ["auto", "manual"]},
+                "name": {"type": "string", "maxLength": 20},
+                "cycle": {"type": "string", "enum": ["", "monthly", "annual"]},
+            },
+            "required": ["provider", "mode"],
+            "additionalProperties": False,
+        },
+        "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False},
+        "_meta": {"ui": {"visibility": ["app"]}},
     },
     {
         "name": "codex_statusline",
@@ -104,9 +124,9 @@ def _summary_text(snap: dict[str, Any]) -> str:
     cdx_pct = _format_pct(cdx.get("effective_remaining_percent"))
     oll_txt = f"ready ({oll.get('model_count', 0)} models)" if oll.get("ready") else "offline"
     return (
-        f"AI Quota Meter ({snap.get('collected_at', '')}): "
-        f"Gemini={gem_pct} | Codex={cdx_pct} | Ollama={oll_txt}. "
-        f"Local subscription/billing references are view-only inside the app UI."
+        f"AI Quota Meter v{__version__} ({snap.get('collected_at', '')}): "
+        f"Gemini={gem_pct} | ChatGPT={cdx_pct} | Ollama={oll_txt}. "
+        "Display preferences stay in the local app."
     )
 
 
@@ -132,6 +152,8 @@ def _render_codex_statusline(state: dict[str, Any], cache: QuotaCache) -> dict[s
     thread = state.get("thread") if isinstance(state, dict) else {}
     thread = thread if isinstance(thread, dict) else {}
     model_name = (thread.get("model") or {}).get("display_name") or "Codex"
+    if model_name == "GPT":
+        model_name = "ChatGPT"
     agent_state = (thread.get("agent") or {}).get("state")
 
     gem_pct = gem.get("effective_remaining_percent")
@@ -143,17 +165,17 @@ def _render_codex_statusline(state: dict[str, Any], cache: QuotaCache) -> dict[s
         {
             "type": "badge",
             "props": {"color": _badge_color(gem_pct, str(gem.get("status", "")))},
-            "children": [f"Gem {_format_pct(gem_pct)}"],
+            "children": [f"Gemini {_format_pct(gem_pct)}"],
         },
         {
             "type": "badge",
             "props": {"color": _badge_color(cdx_pct, str(cdx.get("status", "")))},
-            "children": [f"GPT {_format_pct(cdx_pct)}"],
+            "children": [f"ChatGPT {_format_pct(cdx_pct)}"],
         },
         {
             "type": "badge",
             "props": {"color": "info" if oll_ready else "secondary"},
-            "children": ["Ollama ON" if oll_ready else "Ollama OFF"],
+            "children": ["Ollama …" if not oll else "Ollama ON" if oll_ready else "Ollama OFF"],
         },
     ]
     if agent_state:
@@ -198,16 +220,28 @@ def handle_request(method: str, params: dict[str, Any], cache: QuotaCache) -> di
         force = bool(args.get("force", False))
         if name == "open_quota_meter":
             snap = cache.get_model_safe_summary(force=force)
+            snap["meter_version"] = __version__
             return {
                 "content": [{"type": "text", "text": _summary_text(snap)}],
                 "structuredContent": snap,
             }
         if name == "app_refresh_meter":
-            payload = cache.get_app_payload(force=force)
+            payload = (cache.get_app_activity() if args.get("activity_only") is True
+                       else cache.get_app_payload(force=force, direct=args.get("identify") is True))
             return {
                 "content": [{"type": "text", "text": "Refreshed local quota meter state."}],
                 "structuredContent": payload,
             }
+        if name == "app_set_subscription":
+            try:
+                if args.keys() - {"provider", "mode", "name", "cycle"}:
+                    raise ValueError("参数不支持，未保存")
+                payload = cache.set_app_plan(args.get("provider"), args.get("mode"),
+                                             args.get("name", ""), args.get("cycle", ""))
+            except (ValueError, OSError, RuntimeError):
+                return {"isError": True, "content": [{"type": "text", "text": "未保存。请检查套餐名称和本机配置权限。"}]}
+            return {"content": [{"type": "text", "text": "Updated local display settings."}],
+                    "structuredContent": payload}
         if name == "codex_statusline":
             return {
                 "content": [{"type": "text", "text": f"Statusline resource is {STATUSLINE_URI}."}],

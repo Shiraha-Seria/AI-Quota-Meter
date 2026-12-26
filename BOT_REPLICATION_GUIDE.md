@@ -13,7 +13,7 @@ Never couple quota probing logic into UI code or an orchestration MCP server. Sp
 1. **`core/` (Zero-Dependency Python 3.10+ Read-Only Collector + TTL Cache)**
    - Discovers local CLIs via `config.json` -> env vars -> `PATH` -> platform defaults (never hardcode user-specific paths in Git).
    - Strips API keys (`OPENAI_API_KEY`, `CODEX_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_API_KEY`, `DEEPSEEK_API_KEY`) from child subprocess environments.
-   - Uses a thread-safe TTL cache (`QuotaCache`) with **non-blocking background refresh** so fast polling (like Codex statusline's 1-second timer) returns in `<2 ms` without hammering CLIs.
+   - Uses a thread-safe TTL cache (`QuotaCache`) with **non-blocking background refresh** so fast polling (like Codex statusline's 1-second timer) can render while a probe is running without hammering CLIs.
 2. **`mcp_server/server.py` (Unified Stdio JSON-RPC 2.0 MCP Server)**
    - One pure-stdlib newline-delimited JSON-RPC server serves **both** Antigravity MCP Apps and Codex CLI Statusline.
    - Enforces a strict **Model vs. App privacy boundary**.
@@ -36,10 +36,10 @@ Do **not** invoke LLM completions, scrape browser cookies, or read private auth 
   - `reset_time`: ISO-8601 UTC timestamp
 - **Effective remaining %**: `min(weekly_pct, five_hour_pct)`.
 
-### 2.2 GPT (OpenAI Codex CLI)
+### 2.2 ChatGPT (OpenAI Codex CLI)
 - **Fast path (optional)**: If user configures a fresh local cache JSON (`<= 900s` old), read `windows` (`window_minutes` in `{10080, 300}`).
 - **Direct official read-only path**: Spawn `codex app-server -c model_provider="openai"` over stdio and send three newline-delimited JSON-RPC messages:
-  1. `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"ai-quota-meter","version":"1.0.0"},"capabilities":{}}}`
+  1. `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"ai-quota-meter","version":"1.1.0"},"capabilities":{}}}`
   2. `{"jsonrpc":"2.0","method":"initialized","params":{}}`
   3. `{"jsonrpc":"2.0","id":2,"method":"account/rateLimits/read","params":{}}`
 - **Parse response `id == 2`**: Look in `result.rateLimitsByLimitId` (fallback `result.rateLimits`) -> inspect `primary` and `secondary`:
@@ -73,13 +73,22 @@ Do **not** invoke LLM completions, scrape browser cookies, or read private auth 
 
 ---
 
+### 2.5 Subscription display in 1.1.0
+
+Use `core/subscriptions.py` in both the Tk widget and the MCP App. Match explicit provider plan fields against known labels. An unknown plan stays unknown unless a local subscription reference or a manual label is present. A billing cycle needs its own explicit source. Keep manual labels across ordinary refresh and explicit identification. Never infer a tier from a model name or a percentage.
+
+A user can choose or type a plan and select monthly, annual or unspecified. Saving changes one entry in `plan_labels` in the user's JSON file. Reset removes just that entry. Use the same private absolute configuration path in both clients. Disable editing in hosts that cannot isolate app-only tools. The visibility metadata is a UI contract. It does not protect the stdio transport from a local process with access to that transport.
+
+When enabled by the user, `show_codex_activity` adds local numeric activity summaries. `activity_only: true` must not run cloud probes. Keep this feature off by default. Exclude identifiers, messages, plan labels, local model names and all billing data from public results.
+
 ## 3. Privacy Boundary (Mandatory)
 
 | Surface / Tool | Visibility | Allowed Data | Forbidden Data |
 |---|---|---|---|
-| `open_quota_meter` | `model` + `app` | Remaining %, reset timestamps, Ollama ready count | Billing prices, API balances, subscription dates, personal file paths, task bodies, portraits |
+| `open_quota_meter` | `model` + `app` | Release version, remaining %, reset timestamps, Ollama ready count | Billing prices, API balances, subscription dates, personal file paths, task bodies, portraits |
 | `app_refresh_meter` | `["app"]` ONLY (`_meta.ui.visibility = ["app"]`) | Full local dashboard state + local subscriptions + optional local portrait data URIs | API keys, auth tokens, raw billing HTML |
-| `ui://ai-quota-meter/statusline` | Codex TUI host | Compact badges (`Gem XX%`, `GPT XX%`, `Ollama ON/OFF`) | Billing prices, paths, secrets |
+| `app_set_subscription` | `["app"]` ONLY | On editor confirmation, change the display label for `codex` or `gemini` | Arbitrary file paths, arbitrary configuration writes, billing or login changes |
+| `ui://ai-quota-meter/statusline` | Codex TUI host | Compact badges (`Gemini XX%`, `ChatGPT XX%`, `Ollama ON/OFF`) | Billing prices, paths, secrets |
 
 ---
 
@@ -162,8 +171,13 @@ Antigravity MCP Apps live inside the IDE pane and cannot float globally above ot
 
 Before reporting completion, run an automated check (like `scripts/verify_all.py`) verifying:
 1. **Hygiene**: Zero hardcoded user directories, zero API keys, zero non-redistributable PNG/JPG/EXE/DLL binaries inside the Git tree.
-2. **Stdio MCP Protocol**: `initialize` -> `notifications/initialized` -> `ping` -> `tools/list` -> `resources/list` -> `resources/read` (both `app.html` and `statusline`) -> `tools/call` (`open_quota_meter` + `app_refresh_meter`).
+2. **Stdio MCP Protocol**: `initialize` -> `notifications/initialized` -> `ping` -> `tools/list` -> `resources/list` -> `resources/read` (both `app.html` and `statusline`) -> `tools/call` (`open_quota_meter` + `app_refresh_meter` + isolated `app_set_subscription` save/reset).
 3. **Privacy Assertion**: Confirm `open_quota_meter` `content` & `structuredContent` do NOT contain `subscriptions`, billing amounts, or `portraits`.
 4. **Live Host Discovery**:
    - Antigravity: verify plugin directory under `~/.gemini/config/plugins/` appears in `GetAllPlugins`.
    - Codex: verify `[mcp_servers.ai_quota_meter]` is registered cleanly in `~/.codex/config.toml` (with backup) without invoking paid/quota-limited inference.
+
+
+## 8. Upgrade check
+
+Verify `open_quota_meter.structuredContent.meter_version` in the intended client after reconnecting the server, then in a new session. The expected value in this release is `1.1.0`. Read the HTML resource and test the editor separately. The HTML file can be newer than the resident Python process. Use a disposable local profile for edit tests and keep real login and refresh preferences unchanged. See [README](README.md) for the commands.

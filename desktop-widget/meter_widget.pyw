@@ -19,6 +19,7 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from core.collectors import QuotaCache
+from core.subscriptions import CYCLES, PROVIDERS, SUGGESTIONS
 
 
 BG = "#141B29"
@@ -59,6 +60,7 @@ class DesktopMeter:
         self.busy = False
         self.pinned = True
         self.compact = False
+        self.editor = None
         self.tab = "quota"  # "quota" | "subs"
         self.inbox: queue.SimpleQueue = queue.SimpleQueue()
         self.drag_origin: tuple[int, int, int, int] | None = None
@@ -124,11 +126,64 @@ class DesktopMeter:
         self._render()
 
     def toggle_tab(self) -> None:
+        if self.compact:
+            self.compact = False
+            self.min_btn.configure(text="−")
         self.tab = "subs" if self.tab == "quota" else "quota"
         self.tab_btn.configure(text="额度" if self.tab == "subs" else "订阅", fg=ACCENT if self.tab == "subs" else INK)
         self._render()
 
-    def refresh_async(self, *, force: bool = False) -> None:
+    def edit_plan(self, provider):
+        from tkinter import ttk
+        if self.editor and self.editor.winfo_exists():
+            self.editor.lift()
+            return
+        data = self.payload or {}
+        current = data.get("plan_labels", {}).get(provider, "")
+        cycle = next((k for k, suffix in CYCLES.items() if suffix and current.endswith(suffix)), "")
+        popup = self.editor = tk.Toplevel(self.root)
+        popup.title(PROVIDERS[provider] + " · 订阅显示")
+        popup.configure(bg=BG, padx=15, pady=13)
+        popup.transient(self.root)
+        popup.resizable(False, False)
+        tk.Label(popup, text="套餐名称 · 可选择或直接输入", bg=BG, fg=INK).pack(anchor="w")
+        field = ttk.Combobox(popup, values=SUGGESTIONS[provider], width=30)
+        field.set(current.removesuffix(CYCLES[cycle]))
+        field.pack(fill="x", pady=(4, 9))
+        periods = {"不标注周期": "", "月付": "monthly", "年付": "annual"}
+        period = ttk.Combobox(popup, values=list(periods), state="readonly")
+        period.current(list(periods.values()).index(cycle))
+        period.pack(fill="x")
+        help_text = tk.Label(popup, text="仅修改本机标签，不会变更实际订阅。", bg=BG, fg=DIM)
+        help_text.pack(anchor="w", pady=8)
+
+        def save(auto=False):
+            if self.busy:
+                help_text.configure(text="正在更新额度，请稍候再保存。", fg=AMBER)
+                return
+            try:
+                state = self.cache.set_app_plan(provider, "auto") if auto else self.cache.set_app_plan(
+                    provider, "manual", field.get(), periods[period.get()])
+            except (OSError, ValueError, RuntimeError):
+                help_text.configure(text="未保存。请检查名称及配置文件权限。", fg=ALERT)
+                return
+            # A refresh may have finished while the editor stayed open.
+            self.payload.update(state)
+            popup.destroy()
+            self._render()
+            self.footer.configure(text=PROVIDERS[provider] + (" 已恢复自动识别" if auto else " 已保存在本机"))
+
+        buttons = tk.Frame(popup, bg=BG)
+        buttons.pack(fill="x")
+        if data.get("plan_sources", {}).get(provider) == "manual":
+            self._btn(buttons, "恢复自动", lambda: save(True))
+        self._btn(buttons, "取消", popup.destroy)
+        self._btn(buttons, "保存", save, ACCENT)
+        popup.bind("<Escape>", lambda _: popup.destroy())
+        field.bind("<Return>", lambda _: save())
+        field.focus_set()
+
+    def refresh_async(self, *, force: bool = False, direct: bool = False) -> None:
         if self.busy:
             return
         self.busy = True
@@ -137,7 +192,7 @@ class DesktopMeter:
 
         def worker() -> None:
             try:
-                data = self.cache.get_app_payload(force=force)
+                data = self.cache.get_app_payload(force=force, direct=direct)
                 self.inbox.put(("ok", data))
             except Exception as exc:
                 self.inbox.put(("err", str(exc)))
@@ -156,7 +211,7 @@ class DesktopMeter:
                     self.next_refresh = time.monotonic() + interval
                     self._render()
                 else:
-                    self.footer.configure(text=f"读取失败: {val[:48]}")
+                    self.footer.configure(text="读取失败，保留上次显示")
                     self.next_refresh = time.monotonic() + 60
         except queue.Empty:
             pass
@@ -177,18 +232,23 @@ class DesktopMeter:
 
         if self.tab == "subs" and not self.compact:
             subs = data.get("subscriptions") or []
-            if not subs:
-                tk.Label(
-                    self.body,
-                    text="未配置本地订阅参考。\n可在用户 config.json 的 subscriptions 中填写。",
-                    bg=CARD,
-                    fg=DIM,
-                    justify="left",
-                    padx=10,
-                    pady=12,
-                    font=("Segoe UI", 9),
-                ).pack(fill="x")
-            else:
+            controls = tk.Frame(self.body, bg=BG)
+            controls.pack(fill="x", pady=(0, 7))
+            tk.Label(controls, text="订阅显示 · 手动优先", fg=INK, bg=BG).pack(side="left")
+            tk.Button(controls, text="重新识别", command=lambda: self.refresh_async(force=True, direct=True),
+                      bg=CARD, fg=ACCENT, relief="flat").pack(side="right")
+            sources = {"manual":"手动", "provider":"自动", "reference":"本机参考", "unknown":"未报告"}
+            for provider, title in PROVIDERS.items():
+                line = tk.Frame(self.body, bg=CARD, padx=8, pady=5)
+                line.pack(fill="x", pady=(0, 6))
+                plan = (data.get("plan_labels") or {}).get(provider)
+                source = (data.get("plan_sources") or {}).get(provider)
+                tk.Label(line, text=title, bg=CARD, fg=GEM if provider == "gemini" else GPT,
+                         font=("Segoe UI", 9, "bold")).pack(side="left")
+                tk.Label(line, text=(plan or "未识别") + " · " + sources.get(source,"未报告"),
+                         bg=CARD, fg=INK, wraplength=190).pack(side="left", padx=5)
+                self._btn(line, "修改" if plan else "填写", lambda k=provider: self.edit_plan(k))
+            if subs:
                 for sub in subs:
                     card = tk.Frame(self.body, bg=CARD, padx=10, pady=8)
                     card.pack(fill="x", pady=(0, 6))
@@ -199,8 +259,8 @@ class DesktopMeter:
                         tk.Label(card, text=f"周期: {dates}", bg=CARD, fg=DIM, font=("Segoe UI", 8), anchor="w").pack(fill="x")
                     amt = sub.get("billing_amount")
                     cur = sub.get("billing_currency") or ""
-                    cycle = "年" if sub.get("billing_cycle") == "annual" else "月"
-                    price_line = f"{cur} {amt:,.0f}/{cycle}" if isinstance(amt, (int, float)) else "--"
+                    cycle = {"annual":"/年", "monthly":"/月"}.get(sub.get("billing_cycle"), "")
+                    price_line = f"{cur} {amt:,.0f}{cycle}" if isinstance(amt, (int, float)) else "--"
                     if isinstance(sub.get("estimate_cny"), (int, float)):
                         price_line += f"  ≈ ¥{sub['estimate_cny']:,.0f}"
                     if isinstance(sub.get("monthly_estimate_cny"), (int, float)) and sub.get("billing_cycle") == "annual":
@@ -214,7 +274,7 @@ class DesktopMeter:
 
         cards = [
             ("Gemini", _pct_text(gem.get("effective_remaining_percent")), _pct_color(gem.get("effective_remaining_percent"), GEM), gem),
-            ("Codex", _pct_text(cdx.get("effective_remaining_percent")), _pct_color(cdx.get("effective_remaining_percent"), GPT), cdx),
+            ("ChatGPT", _pct_text(cdx.get("effective_remaining_percent")), _pct_color(cdx.get("effective_remaining_percent"), GPT), cdx),
             ("Ollama", f"{oll.get('model_count', 0)} 模型" if oll.get("ready") else "离线", OLL if oll.get("ready") else DIM, oll),
         ]
         for idx, (title, val_txt, color, info) in enumerate(cards):
@@ -222,6 +282,13 @@ class DesktopMeter:
             box.pack(side="left", fill="both", expand=True, padx=(0 if idx == 0 else 6, 0))
             tk.Label(box, text=title, bg=CARD, fg=DIM, font=("Segoe UI", 8, "bold")).pack(anchor="w")
             tk.Label(box, text=val_txt, bg=CARD, fg=color, font=("Segoe UI", 14, "bold")).pack(anchor="w", pady=(2, 0))
+            key = ("gemini", "codex", "ollama")[idx]
+            label = (data.get("plan_labels") or {}).get(key)
+            if key in PROVIDERS:
+                sub = tk.Label(box, text=label or "填写套餐 ›", bg=CARD, fg=DIM, cursor="hand2",
+                               font=("Segoe UI", 8), wraplength=124, justify="left")
+                sub.pack(anchor="w")
+                sub.bind("<Button-1>", lambda event, k=key: self.edit_plan(k))
             if not self.compact:
                 wins = info.get("windows") or {}
                 if wins:
@@ -234,7 +301,15 @@ class DesktopMeter:
                     sub_txt = "本机就绪" if info.get("ready") else (info.get("error") or info.get("status") or "--")
                     tk.Label(box, text=str(sub_txt)[:16], bg=CARD, fg=DIM, font=("Segoe UI", 8)).pack(anchor="w", pady=(2, 0))
 
-        self.footer.configure(text=f"只读本地采集 · 更新于 {data.get('collected_at', '--')}")
+        activity = data.get("activity") or {}
+        if activity:
+            def value(key, unit):
+                v = activity.get(key)
+                return f"{v:g}{unit}" if isinstance(v, (int, float)) else "—"
+            status = "  ·  ".join(("Codex 整轮 " + value("rate", " tok/s"), "缓存 " + value("cache", "%"),
+                                  "上下文 " + value("context", "%")))
+            tk.Label(self.body, text=status, bg=BG, fg=INK, font=("Segoe UI", 9)).pack(anchor="w", pady=(6,0))
+        self.footer.configure(text=f"本机采集 · 更新于 {data.get('collected_at', '--')}")
 
 
 def _acquire_singleton_lock():

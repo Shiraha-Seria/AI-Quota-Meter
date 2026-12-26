@@ -24,7 +24,10 @@ from typing import Any
 import urllib.error
 import urllib.request
 
+from . import __version__
 from .config import find_agy_bin, find_codex_bin, load_config
+from .codex_activity import Activity
+from .subscriptions import PROVIDERS, detect_plan, save_plan, subscription_view
 
 
 SUBPROCESS_FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
@@ -107,8 +110,10 @@ def collect_gemini_quota(cfg: dict[str, Any], timeout: int = 15) -> dict[str, An
             return result
         lines = [ln.strip() for ln in proc.stdout.decode("utf-8", errors="replace").splitlines() if ln.strip()]
         payload = json.loads(lines[-1])
-        groups = payload.get("command", {}).get("data", {}).get("groups", [])
+        data = payload.get("command", {}).get("data", {})
+        groups = data.get("groups", [])
         group = next((g for g in groups if "gemini" in str(g.get("name", "")).lower()), None)
+        result["_plan"] = detect_plan("gemini", data, group)
         if not group:
             result["error"] = "gemini_group_missing"
             return result
@@ -185,9 +190,10 @@ def _read_codex_from_cache(cache_path: str) -> dict[str, Any] | None:
         return None
     return {
         "provider": "codex",
-        "label": "GPT (Codex)",
+        "label": "ChatGPT",
         "status": "ok",
         "source": "local_cache",
+        "_plan": detect_plan("codex", data),
         "effective_remaining_percent": _compute_effective(windows),
         "windows": windows,
         "updated_at": data.get("updated_at"),
@@ -199,7 +205,7 @@ def _read_codex_app_server(codex_bin: Path, timeout: int = 18) -> dict[str, Any]
     """Query official read-only `codex app-server` `account/rateLimits/read` over stdio."""
     result: dict[str, Any] = {
         "provider": "codex",
-        "label": "GPT (Codex)",
+        "label": "ChatGPT",
         "status": "unavailable",
         "source": "codex app-server",
         "effective_remaining_percent": None,
@@ -218,7 +224,6 @@ def _read_codex_app_server(codex_bin: Path, timeout: int = 18) -> dict[str, Any]
         env=_clean_child_env(),
         creationflags=SUBPROCESS_FLAGS,
     )
-    lines_out: list[str] = []
     done_event = threading.Event()
     target_payload: dict[str, Any] = {}
 
@@ -228,7 +233,6 @@ def _read_codex_app_server(codex_bin: Path, timeout: int = 18) -> dict[str, Any]
             raw = raw.strip()
             if not raw:
                 continue
-            lines_out.append(raw)
             try:
                 msg = json.loads(raw)
             except ValueError:
@@ -247,7 +251,7 @@ def _read_codex_app_server(codex_bin: Path, timeout: int = 18) -> dict[str, Any]
             "id": 1,
             "method": "initialize",
             "params": {
-                "clientInfo": {"name": "ai-quota-meter", "version": "1.0.0"},
+                "clientInfo": {"name": "ai-quota-meter", "version": __version__},
                 "capabilities": {},
             },
         }
@@ -269,6 +273,7 @@ def _read_codex_app_server(codex_bin: Path, timeout: int = 18) -> dict[str, Any]
         if not buckets and isinstance(res.get("rateLimits"), dict):
             buckets = {"codex": res["rateLimits"]}
         windows: dict[str, dict[str, Any]] = {}
+        result["_plan"] = detect_plan("codex", res.get("rateLimits"), buckets.get("codex"), *buckets.values())
         for bucket in buckets.values():
             if not isinstance(bucket, dict):
                 continue
@@ -317,7 +322,7 @@ def collect_codex_quota(cfg: dict[str, Any], timeout: int = 18) -> dict[str, Any
     if not cfg.get("enable_cloud_probes", True):
         return {
             "provider": "codex",
-            "label": "GPT (Codex)",
+            "label": "ChatGPT",
             "status": "paused",
             "source": "disabled",
             "effective_remaining_percent": None,
@@ -332,7 +337,7 @@ def collect_codex_quota(cfg: dict[str, Any], timeout: int = 18) -> dict[str, Any
     if not codex_bin:
         return {
             "provider": "codex",
-            "label": "GPT (Codex)",
+            "label": "ChatGPT",
             "status": "unavailable",
             "source": "codex app-server",
             "effective_remaining_percent": None,
@@ -385,7 +390,7 @@ def collect_local_subscriptions(cfg: dict[str, Any]) -> list[dict[str, Any]]:
                     "name": str(entry.get("name"))[:48],
                     "provider": str(entry.get("provider") or "other")[:24],
                     "plan": str(entry.get("plan") or "")[:48],
-                    "billing_cycle": str(entry.get("billing_cycle") or "monthly")[:16],
+                    "billing_cycle": str(entry.get("billing_cycle") or "")[:16],
                     "start_date": str(entry.get("start_date") or "")[:24],
                     "renew_date": str(entry.get("renew_date") or "")[:24],
                     "billing_currency": str(entry.get("billing_currency") or "")[:8],
@@ -406,10 +411,10 @@ def collect_local_subscriptions(cfg: dict[str, Any]) -> list[dict[str, Any]]:
                     sub = bud.get("subscription")
                     if isinstance(sub, dict) and sub.get("plan"):
                         items.append({
-                            "name": f"Codex · {sub.get('plan')}",
+                            "name": f"ChatGPT · {sub.get('plan')}",
                             "provider": "codex",
                             "plan": str(sub.get("plan")),
-                            "billing_cycle": "monthly",
+                            "billing_cycle": str(sub.get("billing_cycle") or "")[:16],
                             "start_date": "",
                             "renew_date": "",
                             "billing_currency": str(sub.get("billing_currency") or ""),
@@ -424,7 +429,7 @@ def collect_local_subscriptions(cfg: dict[str, Any]) -> list[dict[str, Any]]:
                             "name": f"Gemini · {gem.get('plan')}",
                             "provider": "gemini",
                             "plan": str(gem.get("plan")),
-                            "billing_cycle": str(gem.get("billing_cycle") or "annual"),
+                            "billing_cycle": str(gem.get("billing_cycle") or ""),
                             "start_date": str(gem.get("start_date") or ""),
                             "renew_date": str(gem.get("renew_date") or ""),
                             "billing_currency": str(gem.get("billing_currency") or ""),
@@ -465,13 +470,16 @@ class QuotaCache:
 
     def __init__(self, explicit_config_path: str | Path | None = None) -> None:
         self.explicit_config_path = explicit_config_path
+        self._activity = Activity()
         self._lock = threading.Lock()
         self._data: dict[str, Any] | None = None
         self._fetched_at: float = 0.0
         self._refreshing: bool = False
 
-    def _collect_now(self) -> dict[str, Any]:
+    def _collect_now(self, *, direct: bool = False) -> dict[str, Any]:
         cfg = load_config(self.explicit_config_path)
+        if direct:
+            cfg["codex_cache_path"] = ""
         gemini = collect_gemini_quota(cfg)
         codex = collect_codex_quota(cfg)
         ollama = collect_ollama_status(cfg)
@@ -480,6 +488,7 @@ class QuotaCache:
             "collected_at": _iso_now(),
             "cloud_enabled": bool(cfg.get("enable_cloud_probes", True)),
             "refresh_interval_seconds": cfg["refresh_interval_seconds"],
+            "_detected_plans": {"gemini": gemini.pop("_plan", ""), "codex": codex.pop("_plan", "")},
             "providers": {
                 "gemini": gemini,
                 "codex": codex,
@@ -487,7 +496,7 @@ class QuotaCache:
             },
         }
 
-    def get(self, *, force: bool = False, non_blocking: bool = False) -> dict[str, Any]:
+    def get(self, *, force: bool = False, non_blocking: bool = False, direct: bool = False) -> dict[str, Any]:
         cfg = load_config(self.explicit_config_path)
         ttl = float(cfg["cache_ttl_seconds"])
         now = time.monotonic()
@@ -496,13 +505,13 @@ class QuotaCache:
             fresh = has_cache and (now - self._fetched_at < ttl) and not force
             if fresh:
                 return dict(self._data)
-            if non_blocking and has_cache:
+            if non_blocking:
                 if not self._refreshing:
                     self._refreshing = True
                     threading.Thread(target=self._bg_refresh, daemon=True).start()
-                return dict(self._data)
+                return dict(self._data or {})
 
-        snapshot = self._collect_now()
+        snapshot = self._collect_now(direct=True) if direct else self._collect_now()
         with self._lock:
             self._data = snapshot
             self._fetched_at = time.monotonic()
@@ -519,15 +528,47 @@ class QuotaCache:
             with self._lock:
                 self._refreshing = False
 
-    def get_app_payload(self, *, force: bool = False) -> dict[str, Any]:
-        """Full local-only payload for MCP App iframe & desktop widget (includes local subscriptions)."""
+    def get_app_activity(self) -> dict[str, Any]:
+        """App-only updates never call a provider or return chat identifiers."""
         cfg = load_config(self.explicit_config_path)
-        snap = self.get(force=force, non_blocking=False)
-        snap["subscriptions"] = collect_local_subscriptions(cfg)
+        enabled = cfg.get("show_codex_activity") is True
+        return {"activity_enabled": enabled, "activity": self._activity.read() if enabled else {}}
+
+    def _app_plans(self, cfg, detected):
+        cards = collect_local_subscriptions(cfg)
+        view = subscription_view(cfg, cards, detected)
+        for card in cards:
+            key = card.get("provider")
+            label = view["plan_labels"].get(key)
+            if label and not card.get("plan"):
+                card["name"] = f"{PROVIDERS[key]} · {label}"
+                card["plan"] = label
+        return {**view, "subscriptions": cards}
+
+    def set_app_plan(self, provider, mode, name="", cycle=""):
+        """Apply one explicit preference without a quota request or exposing the config."""
+        save_plan(self.explicit_config_path, provider, mode, name, cycle)
+        with self._lock:
+            detected = (self._data or {}).get("_detected_plans", {})
+        return self._app_plans(load_config(self.explicit_config_path), detected)
+
+    def get_app_payload(self, *, force: bool = False, direct: bool = False) -> dict[str, Any]:
+        """Only the explicit identify action may bypass an optional file cache."""
+        cfg = load_config(self.explicit_config_path)
+        snap = self.get(force=force or direct, direct=direct)
+        snap.update(self._app_plans(cfg, snap.pop("_detected_plans", {})))
         snap["portraits"] = load_optional_portraits(cfg)
+        snap.update(self.get_app_activity())
         return snap
 
     def get_model_safe_summary(self, *, force: bool = False) -> dict[str, Any]:
         """Sanitized summary safe to expose to an LLM (no billing amounts, paths, or portraits)."""
         snap = self.get(force=force, non_blocking=False)
+        snap.pop("_detected_plans", None)
+        # Keep local model names inside the app, including names chosen by the user.
+        providers = dict(snap.get("providers", {}))
+        if "ollama" in providers:
+            providers["ollama"] = {k: v for k, v in providers["ollama"].items()
+                                   if k not in ("models", "target_model")}
+        snap["providers"] = providers
         return snap
