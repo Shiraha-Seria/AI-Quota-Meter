@@ -1,6 +1,6 @@
 # AI Quota Meter
 
-**1.1.0** · 在一个面板看 Gemini、ChatGPT 和本机 Ollama 的可用状态。额度卡显示剩余比例与本地重置时间。订阅名称可以自动识别，也可以点开填写。Python 3.10+，运行核心只用标准库。
+**1.2.0** · 在一个面板看 Gemini、ChatGPT 和本机 Ollama 的可用状态。额度卡显示剩余比例与本地重置时间。订阅名称可以自动识别，也可以点开填写。还可选择在 iPhone、iPad 上查看任务进度。Python 3.10+，运行核心与可选移动服务均只用标准库。
 
 | 入口 | 能做什么 |
 | --- | --- |
@@ -8,6 +8,21 @@
 | 独立桌面小窗（Tkinter） | 置顶、收起、查额度、编辑订阅 |
 | Codex CLI 状态栏 | 看额度和本机就绪状态。订阅设置请用上面两个入口 |
 | 聊天工具 `open_quota_meter` | 读取版本、额度、重置时间和就绪摘要。普通文本宿主可能只显示摘要 |
+| iPhone 与 iPad（可选） | Scriptable 主屏幕小组件、只读网页、任务进度、可用重置槽和可选本机余额 |
+
+## 1.2.0 新增内容
+
+**ChatGPT 可用重置槽** 表示当前账户收到、可留待以后使用的 Codex 重置次数。MCP App、桌面小窗（包括紧凑布局）和移动端显示同一口径。数据来自官方只读字段，只有明确返回零才显示 0 次。未提供时显示「未报告」。样本过旧或已知时限已到时提示更新。只有完整明细支持时才显示最近到期时间。重置槽与每周及 5 小时额度、API 余额分开计算。项目没有购买或兑换操作。详见 [OpenAI 说明](https://help.openai.com/en/articles/20001498-how-resets-work-in-codex)。
+
+[![手机概览和 iPad 双栏演示，全部使用虚构数据](mobile/preview.svg)](mobile/README.md)
+
+### 先在电脑预览移动版
+
+```bash
+python -B mobile/serve.py --demo
+```
+
+打开终端显示的回环地址。演示仅使用虚构数据，不需要手机、模型账号或私网。按 Ctrl+C 停止。准备好连接个人设备后，按 [iPhone 与 iPad 安装指南](mobile/README.md) 启用 Tailscale 私网与 Scriptable。移动服务单独启动。安装或更新插件均不会开启手机访问。
 
 ## 第一次使用
 
@@ -67,7 +82,7 @@ codex mcp add ai_quota_meter -- python3 -X utf8 /absolute/path/to/ai-quota-meter
 
 - 先确认 `codex mcp get ai_quota_meter` 指向本次更新的 `mcp_server/server.py`。请勿把包含个人路径或环境变量的完整输出粘贴到聊天里。
 - 如客户端提供 MCP 重连或重新加载，请重载该连接并重新打开面板。写入新版文件不能替换已驻留内存的旧进程。按钮 **刷新** 只刷新数据。
-- 在目标聊天调用 `open_quota_meter`，本版应返回 `meter_version` 为 `1.1.0`。在支持 MCP Apps 的界面里打开 **订阅**，确认能看到 **重新识别**。若旧会话仍停在早期版本，使用新聊天实测或在空闲时正常重开客户端。无需退出账号。
+- 在目标聊天调用 `open_quota_meter`，本版应返回 `meter_version` 为 `1.2.0`。在支持 MCP Apps 的界面里打开 **订阅**，确认能看到 **重新识别**。若旧会话仍停在早期版本，使用新聊天实测或在空闲时正常重开客户端。无需退出账号。
 - 开发宿主时，可使用官方 [Codex App Server](https://learn.chatgpt.com/docs/app-server) 的 `config/mcpServer/reload`。在独立测试进程重载只影响那一个进程。
 
 ## 数据和隐私
@@ -84,9 +99,11 @@ codex mcp add ai_quota_meter -- python3 -X utf8 /absolute/path/to/ai-quota-meter
 ```bash
 python -B scripts/test_dashboard.py
 python -B scripts/test_subscriptions.py
+python -B scripts/test_resets.py
+python -B scripts/test_mobile.py
 python -B scripts/verify_all.py
 ```
 
-测试使用虚构数据与临时配置。自检覆盖 stdio 握手、面板资源、订阅保存与恢复、模型摘要隔离、插件清单及状态栏。真实账号是否返回套餐，仍需在该账号的客户端中核对。
+测试使用虚构数据与临时配置。安装 Node.js 后，移动测试还会运行 Scriptable 脚本模拟。真机调度需在设备上单独确认。自检覆盖 stdio 握手、面板资源、订阅保存与恢复、模型摘要隔离、插件清单及状态栏。真实账号是否返回套餐，仍需在该账号的客户端中核对。
 
 详细协议见 [复刻与验收指南](BOT_REPLICATION_GUIDE.md)。本项目使用 [MIT 许可](LICENSE)。

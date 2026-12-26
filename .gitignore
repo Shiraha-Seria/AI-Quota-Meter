@@ -24,3 +24,13 @@ desktop.ini
 .idea/
 *.log
 *.tmp
+
+# Generated, device-specific mobile scripts, exported numbers and local profiles
+*.local.js
+mobile/generated/
+mobile/**/generated/
+**/balances.json
+**/billing.json
+**/auth.json
+**/.env
+**/.env.*

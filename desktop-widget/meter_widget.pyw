@@ -18,7 +18,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from core.collectors import QuotaCache
+from core.collectors import QuotaCache, _fmt_local_time, _parse_iso_timestamp
 from core.subscriptions import CYCLES, PROVIDERS, SUGGESTIONS
 
 
@@ -52,6 +52,29 @@ def _pct_color(val, default_color: str) -> str:
     return default_color
 
 
+def _reset_text(data, now):
+    info = data.get("providers", {}).get("codex", {})
+    if info.get("status") == "paused" or data.get("cloud_enabled") is False:
+        return "已暂停"
+    slots = info.get("banked")
+    measured = int(_parse_iso_timestamp(info.get("updated_at")) or 0)
+    if not slots or not measured:
+        return "未报告"
+    lifetime = min(900, max(150, data.get("refresh_interval_seconds", 180) + 60))
+    if measured > now:
+        return "时间无效 · 待更新"
+    if now - measured > lifetime:
+        return "读数过旧 · 待更新"
+    count = f"{slots['count']} 次"
+    expiry = slots["expiresAt"]
+    if expiry is None:
+        return count
+    if expiry <= now:
+        return "最近一槽已到期 · 待更新"
+    local = _fmt_local_time(expiry)
+    return count if local == "--" else f"{count} · 最早 {local} 到期"
+
+
 class DesktopMeter:
     def __init__(self, root: tk.Tk, config_path: str | None = None) -> None:
         self.root = root
@@ -65,6 +88,7 @@ class DesktopMeter:
         self.inbox: queue.SimpleQueue = queue.SimpleQueue()
         self.drag_origin: tuple[int, int, int, int] | None = None
         self.next_refresh = 0.0
+        self.reset_label = None
 
         root.title("AI Quota Meter")
         root.configure(bg=LINE)
@@ -216,11 +240,16 @@ class DesktopMeter:
         except queue.Empty:
             pass
 
+        if self.reset_label is not None:
+            text = _reset_text(self.payload or {}, int(time.time()))
+            if text != self.reset_label.cget("text"):
+                self.reset_label.configure(text=text)
         if not self.busy and self.next_refresh and time.monotonic() >= self.next_refresh:
             self.refresh_async(force=True)
         self.root.after(300, self._tick)
 
     def _render(self) -> None:
+        self.reset_label = None
         for child in self.body.winfo_children():
             child.destroy()
 
@@ -300,6 +329,13 @@ class DesktopMeter:
                 else:
                     sub_txt = "本机就绪" if info.get("ready") else (info.get("error") or info.get("status") or "--")
                     tk.Label(box, text=str(sub_txt)[:16], bg=CARD, fg=DIM, font=("Segoe UI", 8)).pack(anchor="w", pady=(2, 0))
+
+        slots = tk.Frame(self.body, bg=CARD, padx=10, pady=2 if self.compact else 4)
+        slots.pack(fill="x", pady=(4 if self.compact else 6, 0))
+        tk.Label(slots, text="ChatGPT 可用重置槽", bg=CARD, fg=GPT, font=("Segoe UI", 8, "bold")).pack(side="left")
+        self.reset_label = tk.Label(slots, text=_reset_text(data, int(time.time())), bg=CARD, fg=INK,
+                                    font=("Segoe UI", 8), wraplength=205, justify="right")
+        self.reset_label.pack(side="right", padx=(6, 0))
 
         activity = data.get("activity") or {}
         if activity:

@@ -260,7 +260,12 @@
   .limits { display: grid; grid-template-columns: auto 1fr auto; gap: 5px 9px; color: var(--text-secondary); font-size: 12px; align-items: baseline; }
   .limits b { font-weight: 600; color: var(--text-primary); }
   .limits .reset { text-align: right; }
-  .local, .perf { grid-column: 1/-1; }
+  .local, .perf, .slots { grid-column: 1/-1; }
+  .slots { display:flex; align-items:baseline; flex-wrap:wrap; gap:3px 10px; padding:6px 12px;
+    background:var(--bg-secondary); border:1px solid var(--border-primary); border-radius:10px;
+    color:var(--text-secondary); font-size:12px; overflow-wrap:anywhere; }
+  .slots b { color:var(--accent-gpt); font-weight:600; }
+  .slots span { margin-left:auto; }
   .local { display: flex; gap: 8px; align-items: center; padding: 1px 4px; color: var(--text-secondary); font-size: 12px; }
   .local .avatar { width: 28px; height: 28px; }
   .local strong { color: var(--text-primary); }
@@ -483,6 +488,34 @@
     if (focused) host.querySelector('summary').focus({preventScroll:true});
   }
 
+  const timestampMs = t => isNum(t) ? t * 1000 : Date.parse(t);
+
+  function resetText(data, now) {
+    const info = data?.providers?.codex;
+    if (info?.status === 'paused' || data?.cloud_enabled === false) return '已暂停';
+    const slots = info?.banked;
+    const measured = Math.floor(timestampMs(info?.updated_at) / 1000);
+    if (!Number.isSafeInteger(slots?.count) || slots.count < 0 || !measured) return '未报告';
+    const lifetime = Math.min(900, Math.max(150, (data.refresh_interval_seconds ?? 180) + 60));
+    if (now < measured) return '时间无效 · 待更新';
+    if (now - measured > lifetime) return '读数过旧 · 待更新';
+    const count = slots.count + ' 次';
+    const expiry = slots.expiresAt;
+    if (!slots.count || !Number.isSafeInteger(expiry) || expiry <= 0 || expiry > 253402300799) return count;
+    if (expiry <= now) return '最近一槽已到期 · 待更新';
+    const date = new Date(expiry * 1000);
+    const pad = n => String(n).padStart(2, '0');
+    return count + ' · 最早 ' + pad(date.getMonth()+1) + '/' + pad(date.getDate()) + ' ' +
+      pad(date.getHours()) + ':' + pad(date.getMinutes()) + ' 到期';
+  }
+
+  function renderResetSlots() {
+    const label = document.getElementById('resetSlots');
+    if (!label) return;
+    const text = resetText(state.payload, Math.floor(Date.now() / 1000));
+    if (label.textContent !== text) label.textContent = text;
+  }
+
   function renderQuota() {
     const p = state.payload?.providers || {};
     const pics = state.payload?.portraits || {};
@@ -497,12 +530,13 @@
       const info = p[key] || {};
       const windows = info.windows || {};
       const pctLeft = info.effective_remaining_percent;
-      const expired = w => !!w?.resets_at && new Date(w.resets_at).getTime() <= Date.now();
-      const stale = Date.now()-Date.parse(info.updated_at) >= 900000 || Object.values(windows).some(w=>expired(w) && w.remaining_percent === pctLeft);
+      const expired = w => !!w?.resets_at && timestampMs(w.resets_at) <= Date.now();
+      const outdated = Date.now()-timestampMs(info.updated_at) >= 900000;
+      const stale = outdated || Object.values(windows).some(w=>expired(w) && w.remaining_percent === pctLeft);
       const v = stale ? null : pctLeft;
       const label = info.status==='paused' ? '已暂停' : stale ? '待更新' : pct(v);
       const row = (period, w) => {
-        const old = expired(w) || Date.now()-Date.parse(info.updated_at)>=900000;
+        const old = expired(w) || outdated;
         const reset = old ? '待更新' : !w?.resets_local || w.resets_local==='--' ? '未报告' : w.resets_local;
         const tint = isNum(v) && v===w?.remaining_percent && !old ? color : 'var(--text-secondary)';
         return '<span>'+period+'</span><b>'+pct(old ? null : w?.remaining_percent)+'</b>'+
@@ -520,10 +554,12 @@
     const ready = local.ready === true;
     elQuota.innerHTML = cloudCard('gemini','Gemini','var(--accent-gem)')+
       cloudCard('codex','ChatGPT','var(--accent-gpt)')+
+      '<div class="slots"><b title="Banked Reset">ChatGPT 可用重置槽</b><span id="resetSlots"></span></div>'+
       '<div class="local">'+avatarHtml('ollama','var(--accent-oll)',pics)+'<strong>Ollama</strong>'+
       '<span>'+digits(local.model_count)+' 个模型</span><span style="color:'+(ready?'var(--ok)':'var(--text-secondary)')+'">'+
       (ready?'本机就绪':'未就绪')+'</span></div>'+
       (state.payload?.activity_enabled ? '<section id="activity" class="perf"></section>' : '');
+    renderResetSlots();
     renderActivity();
   }
 
@@ -788,6 +824,9 @@
       // Some hosts also notify on our app-only polls. Never turn a local sample into a full refresh.
       const incoming = msg.params?.structuredContent;
       if (!incoming?.providers) return;
+      // A late model-safe copy of the same snapshot lacks app-only fields.
+      if (incoming.meter_version && incoming.collected_at && incoming.collected_at === state.payload?.collected_at
+          && state.payload?.plan_sources && incoming.cloud_enabled === state.payload.cloud_enabled) return;
       state.payload = Object.assign({}, state.payload || {}, incoming);
       render();
     }
@@ -802,7 +841,7 @@
     try {
       const initRes = await request('ui/initialize', {
         protocolVersion: '2026-01-26',
-        appInfo: { name: 'AI Quota Meter', version: '1.1.0' },
+        appInfo: { name: 'AI Quota Meter', version: '1.2.0' },
         appCapabilities: { availableDisplayModes: ['inline'] }
       });
       if (initRes && initRes.hostContext) {
@@ -815,8 +854,15 @@
         if (!document.hidden) refresh(false);
       }, Math.max(30000,(state.payload?.refresh_interval_seconds || 180)*1000));
       setInterval(updateActivity, 5000);
+      // Expiry and freshness can change between probes, including after a failed refresh.
+      setInterval(() => {
+        if (!document.hidden && state.tab === 'quota') renderResetSlots();
+      }, 1000);
       document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) refresh(false);
+        if (!document.hidden) {
+          renderResetSlots();
+          refresh(false);
+        }
       });
     } catch (_) {
       elStatus.textContent = '独立预览模式（等待 MCP 宿主连接）';

@@ -1,7 +1,7 @@
 {
   "name": "ai-quota-meter",
   "displayName": "AI Quota Meter",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Quota dashboard with automatic plan detection and local display preferences for Antigravity Gemini, ChatGPT (Codex), and Local Ollama via MCP App.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [

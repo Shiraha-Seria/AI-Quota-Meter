@@ -1,5 +1,5 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.0",
   "name": "ai-quota-meter",
   "description": "Quota dashboard and Codex CLI statusline for Gemini, ChatGPT and local Ollama, with local plan labels.",
   "license": "MIT",

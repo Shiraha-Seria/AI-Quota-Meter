@@ -49,8 +49,9 @@ def verify_mcp_stdio(workspace: Path) -> None:
     import os
     env = dict(os.environ)
     cfg = workspace / "settings.json"
+    # An unsupported scheme fails inside urllib without even a loopback connection.
     original = {"enable_cloud_probes": False, "show_codex_activity": False,
-                "ollama_base_url": "http://127.0.0.1:1", "auto_start_desktop_widget": False}
+                "ollama_base_url": "offline://fixture", "auto_start_desktop_widget": False}
     cfg.write_text(json.dumps(original), encoding="utf-8")
     for key in ("OLLAMA_HOST", "AI_QUOTA_METER_HTML", "AI_QUOTA_METER_AUTO_START_WIDGET"):
         env.pop(key, None)
@@ -79,7 +80,7 @@ def verify_mcp_stdio(workspace: Path) -> None:
         r1 = rpc({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}})
         assert r1["result"]["serverInfo"]["name"] == "ai-quota-meter"
         version = r1["result"]["serverInfo"]["version"]
-        assert version == "1.1.0"
+        assert version == "1.2.0"
         assert "tools" in r1["result"]["capabilities"]
         assert "resources" in r1["result"]["capabilities"]
         proc.stdin.write(json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized", "params": {}}) + "\n")
@@ -109,7 +110,8 @@ def verify_mcp_stdio(workspace: Path) -> None:
         app_res = r4["result"]["contents"][0]
         assert app_res["mimeType"] == "text/html;profile=mcp-app"
         assert len(app_res["text"].encode("utf-8")) < 10 * 1024 * 1024
-        assert all(text in app_res["text"] for text in ("ui/initialize", "app_set_subscription", "identifyPlans"))
+        assert all(text in app_res["text"] for text in ("ui/initialize", "app_set_subscription", "identifyPlans",
+                                                       "resetSlots", f"version: '{version}'"))
         assert "<script src=" not in app_res["text"].lower()
 
         # 5. tools/call - open_quota_meter (model-safe)
@@ -119,6 +121,7 @@ def verify_mcp_stdio(workspace: Path) -> None:
         assert "subscriptions" not in structured, "Subscriptions must NOT leak in model-facing tool output"
         assert "portraits" not in structured, "Portraits must NOT leak in model-facing tool output"
         assert structured["meter_version"] == version and "ChatGPT=" in model_text
+        assert "banked" not in structured["providers"]["codex"]
         assert not structured["cloud_enabled"]
         print("[PASS] Version, quota fields and app-only tool visibility verified.")
 
@@ -126,6 +129,8 @@ def verify_mcp_stdio(workspace: Path) -> None:
         r6 = rpc({"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {"name": "app_refresh_meter", "arguments": {}}})
         app_payload = r6["result"]["structuredContent"]
         assert "providers" in app_payload and "subscriptions" in app_payload
+        codex = app_payload["providers"]["codex"]
+        assert codex["status"] == "paused" and codex["banked"] is None
         assert app_payload["plan_sources"] == {"gemini":"unknown", "codex":"unknown"}
         assert json.loads(cfg.read_bytes()) == original
 
@@ -179,7 +184,7 @@ def verify_mcp_stdio(workspace: Path) -> None:
 
 def verify_manifests() -> None:
     ag_plugin = json.loads((REPO_ROOT / "antigravity-plugin" / "plugin.json").read_text("utf-8"))
-    assert ag_plugin["name"] == "ai-quota-meter" and ag_plugin["version"] == "1.1.0"
+    assert ag_plugin["name"] == "ai-quota-meter" and ag_plugin["version"] == "1.2.0"
     ag_mcp = json.loads((REPO_ROOT / "antigravity-plugin" / "mcp_config.json").read_text("utf-8"))
     assert "ai-quota-meter" in ag_mcp["mcpServers"]
 

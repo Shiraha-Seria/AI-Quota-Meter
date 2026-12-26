@@ -6,7 +6,7 @@
 
 ---
 
-## 1. Architecture Overview (1 Core + 3 Shells)
+## 1. Architecture Overview (1 Core + 4 Shells)
 
 Never couple quota probing logic into UI code or an orchestration MCP server. Split the system into:
 
@@ -17,10 +17,11 @@ Never couple quota probing logic into UI code or an orchestration MCP server. Sp
 2. **`mcp_server/server.py` (Unified Stdio JSON-RPC 2.0 MCP Server)**
    - One pure-stdlib newline-delimited JSON-RPC server serves **both** Antigravity MCP Apps and Codex CLI Statusline.
    - Enforces a strict **Model vs. App privacy boundary**.
-3. **Three Presentation Shells**:
+3. **Four presentation shells**
    - **Antigravity Plugin (`antigravity-plugin/`)**: MCP App (`ui://` self-contained HTML) mounted in `aux_pane`, `global`, and inline chat.
    - **Codex Plugin / Statusline (`codex-plugin/`)**: Codex CLI footer returning a structured JSON UI tree.
    - **Desktop Floating Widget (`desktop-widget/meter_widget.pyw`)**: Always-on-top Tkinter window for users who want a system-wide desktop overlay outside any IDE.
+   - **Mobile companion (`mobile/`)**. An optional read-only mobile dashboard and Scriptable widget. Run `python -B mobile/serve.py --demo` for synthetic loopback-only data. The desktop plugin does not launch it.
 
 ---
 
@@ -39,7 +40,7 @@ Do **not** invoke LLM completions, scrape browser cookies, or read private auth 
 ### 2.2 ChatGPT (OpenAI Codex CLI)
 - **Fast path (optional)**: If user configures a fresh local cache JSON (`<= 900s` old), read `windows` (`window_minutes` in `{10080, 300}`).
 - **Direct official read-only path**: Spawn `codex app-server -c model_provider="openai"` over stdio and send three newline-delimited JSON-RPC messages:
-  1. `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"ai-quota-meter","version":"1.1.0"},"capabilities":{}}}`
+  1. `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"ai-quota-meter","version":"1.2.0"},"capabilities":{}}}`
   2. `{"jsonrpc":"2.0","method":"initialized","params":{}}`
   3. `{"jsonrpc":"2.0","id":2,"method":"account/rateLimits/read","params":{}}`
 - **Parse response `id == 2`**: Look in `result.rateLimitsByLimitId` (fallback `result.rateLimits`) -> inspect `primary` and `secondary`:
@@ -73,7 +74,7 @@ Do **not** invoke LLM completions, scrape browser cookies, or read private auth 
 
 ---
 
-### 2.5 Subscription display in 1.1.0
+### 2.5 Subscription display in 1.2.0
 
 Use `core/subscriptions.py` in both the Tk widget and the MCP App. Match explicit provider plan fields against known labels. An unknown plan stays unknown unless a local subscription reference or a manual label is present. A billing cycle needs its own explicit source. Keep manual labels across ordinary refresh and explicit identification. Never infer a tier from a model name or a percentage.
 
@@ -180,4 +181,11 @@ Before reporting completion, run an automated check (like `scripts/verify_all.py
 
 ## 8. Upgrade check
 
-Verify `open_quota_meter.structuredContent.meter_version` in the intended client after reconnecting the server, then in a new session. The expected value in this release is `1.1.0`. Read the HTML resource and test the editor separately. The HTML file can be newer than the resident Python process. Use a disposable local profile for edit tests and keep real login and refresh preferences unchanged. See [README](README.md) for the commands.
+Verify `open_quota_meter.structuredContent.meter_version` in the intended client after reconnecting the server, then in a new session. The expected value in this release is `1.2.0`. Read the HTML resource and test the editor separately. The HTML file can be newer than the resident Python process. Use a disposable local profile for edit tests and keep real login and refresh preferences unchanged. See [README](README.md) for the commands.
+
+## Mobile, task privacy and banked resets
+
+- The official [Codex App Server](https://learn.chatgpt.com/docs/app-server) returns `result.rateLimitResetCredits` with an authoritative `availableCount`. The credits array may be absent or capped. Keep only a valid nonnegative count and the earliest expiry supported by complete available records. Never redeem a reset. The app-only `providers.codex.banked` field is omitted from the model response and CLI statusline.
+- `mobile/serve.py` is opt-in. It shares the public collectors and plan preferences. A separate worker runs on the configured interval. Widget requests never start a provider call. Only `--tailscale` requests a foreground HTTPS listener for the same signed-in user. Keep Funnel off. If 8443 is occupied, leave the current service in place.
+- Task state, display names, local activity summaries and the optional balance export have separate command-line switches. The default never opens task databases. Only enable names after checking them for personal information. Do not copy private icons, generated scripts, local configs or billing sessions into a release.
+- Test with `python -B scripts/test_resets.py` and `python -B scripts/test_mobile.py`. The optional Node.js simulation runs the packaged script. Confirm WidgetKit scheduling separately on a physical device, as described in the [mobile guide](mobile/README.md).

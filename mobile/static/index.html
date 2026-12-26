@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0c1420">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="模型监测">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg">
+  <link rel="apple-touch-icon" href="/icon.svg">
+  <link rel="stylesheet" href="/app.css">
+  <title>模型监测</title>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+<main id="monitor">
+  <header>
+    <img src="/icon.svg" alt="" width="42" height="42">
+    <div class="brand"><h1>模型监测</h1><div id="connection" role="status">连接电脑…</div></div>
+    <button id="compact" aria-pressed="false">精简</button>
+    <button id="refresh" aria-label="立即同步桌面快照">
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4v6h-6M3 20v-6h6M21 10a9 9 0 0 0-16-3M3 14a9 9 0 0 0 16 3"/></svg>
+    </button>
+  </header>
+  <nav aria-label="查看内容">
+    <button data-view="home" aria-pressed="true">概览</button>
+    <button data-view="process" aria-pressed="false">执行进度</button>
+    <button data-view="usage" aria-pressed="false">用量</button>
+    <button data-view="setup" aria-pressed="false">小组件</button>
+  </nav>
+  <div id="sample-note" class="preview" hidden>演示模式 · 全部为虚构数据</div>
+  <div id="warning" role="alert" hidden></div>
+  <div id="loading">正在读取电脑状态…</div>
+  <section id="home" class="stack" hidden>
+    <section class="panel activity">
+      <div class="head"><h2>正在执行</h2><button id="all" class="link">全部进度 <span aria-hidden="true">›</span></button></div>
+      <div class="stats" id="totals"></div>
+      <div id="focus"></div>
+    </section>
+    <section class="panel wallet">
+      <div class="head"><h2>模型与额度</h2><small id="quota-time"></small></div>
+      <div class="providers" id="providers"></div>
+      <div class="windows" id="windows"></div>
+      <div class="banked" id="banked"><span>可用重置槽 <small>Banked Reset</small></span><b id="bank-count">未报告</b></div>
+      <div class="billing" id="billing"></div>
+      <div class="small" id="quota-info"></div>
+    </section>
+    <details class="panel" id="performance">
+      <summary><strong>Codex 性能</strong><span id="speed"></span></summary>
+      <div id="metrics"></div>
+    </details>
+  </section>
+  <section id="process" class="stack" hidden>
+    <section class="panel process">
+      <div id="filters" role="group" aria-label="任务筛选">
+        <button data-state="active" aria-pressed="true">当前</button>
+        <button data-state="ended" aria-pressed="false">近 1 小时</button>
+        <button data-state="paused" aria-pressed="false">已暂停</button>
+
+      </div>
+      <p class="small" id="job-count"></p>
+      <div id="job-list"></div>
+    </section>
+    <div class="note">对话按本轮已完成的工具操作计数，后台任务按已完成事件和检查点计数。未提供总步骤时只显示进展。名称来自桌面任务列表，默认隐藏名称，只有显式启用才读取。</div>
+  </section>
+  <section id="usage" class="stack" hidden>
+    <section class="panel"><div class="head"><h2>ChatGPT</h2><small id="chat-plan"></small></div><div id="chat-lines"></div></section>
+    <section class="panel"><div class="head"><h2>Gemini</h2><small id="gem-plan"></small></div><div id="gem-lines"></div></section>
+
+    <section class="panel"><div class="head"><h2>Ollama</h2><small>本机</small></div><div id="local-lines"></div></section>
+    <section class="panel" id="balance-details" hidden><div class="head"><h2>余额与费用</h2><small id="wallet-time"></small></div><div id="wallet-lines"></div></section>
+    <div class="note">本页只显示电脑已采集的读数。额度来自已配置的命令行工具。重置槽按账户统计。可选余额来自本机导出的数字文件。</div>
+  </section>
+  <section id="setup" class="stack" hidden>
+    <section class="panel setup">
+      <h2>iPhone 与 iPad 小组件 · 2.1</h2>
+      <div class="widget-example">
+        <div class="head"><b>模型监测</b><small>示例</small></div>
+        <strong>整理学习计划</strong>
+        <span>2 项运行 · 1 项等我处理</span>
+        <span>可用重置槽　2 次</span>
+        <div><span class="mint">ChatGPT 78%</span>　<span class="lilac">Gemini 42%</span></div>
+      </div>
+      <p>已有「模型监测」时，复制下方脚本，替换原脚本的全部内容并运行一次。请使用此安装页生成的同版本脚本。若另一台设备已同步同名脚本，可直接使用。原主屏幕组件无需删除。</p>
+      <ol>
+        <li>在这台设备安装 <a href="https://apps.apple.com/app/id1405459188" target="_blank" rel="noreferrer noopener">Scriptable</a>，连接本人的 Tailscale，在 Safari 打开私网面板。</li>
+        <li>点下方按钮复制脚本。在 Scriptable 点「＋」，粘贴并命名为「模型监测」。运行一次，确认能看到数据。</li>
+        <li>长按主屏幕空白处，添加 Scriptable 小组件。长按组件选「编辑小组件」，选择「模型监测」。两台设备各添加一次。</li>
+      </ol>
+      <button class="copy" id="copy">复制通用小组件脚本</button>
+      <p role="status" id="copy-state"></p>
+      <textarea id="source" readonly hidden aria-label="小组件脚本"></textarea>
+      <p>可添加多个组件。参数留空为概览，也可填「任务」「用量」「性能」分别查看。脚本含私网地址，请勿公开分享。</p>
+    </section>
+    <section class="panel setup">
+      <h2>主屏幕与同步</h2>
+      <p>浏览器页面可从 Safari 分享菜单添加到主屏幕。保持手机或平板的 Tailscale 已连接。保持电脑上的移动服务运行。关闭服务后停止同步。</p>
+      <p>网页前台约每 5 秒同步。主屏幕有任务时最早 5 分钟后申请更新，空闲时约 30 分钟。低电量会降低频率，实际时间由系统安排。右上角显示快照时间，重置时间按本地时区显示。</p>
+      <p>「可用重置槽」显示 Codex 官方返回的剩余次数，与每周及 5 小时自动重置分开。只有官方明确报告没有时才显示 0 次。这里不能使用或兑换重置。</p>
+      <p>主屏幕会显示额度。已选择共享的任务名、金额也会显示。只读显示数据，不传对话正文、命令、工作路径或登录凭据。私网仅允许同一 Tailscale 账号访问。</p>
+    </section>
+  </section>
+  <footer><span id="scope">只读监测</span><span id="interval">前台同步</span></footer>
+</main>
+</body>
+</html>

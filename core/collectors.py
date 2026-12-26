@@ -150,6 +150,48 @@ def collect_gemini_quota(cfg: dict[str, Any], timeout: int = 15) -> dict[str, An
         return result
 
 
+def _reset_slots(data: dict[str, Any], *, cache: bool = False) -> dict[str, int | None] | None:
+    """Keep only the reported count and a provable earliest expiry, never credit records."""
+    normalized = cache and "rateLimitResetCredits" not in data
+    source = data.get("banked" if normalized else "rateLimitResetCredits")
+    if not isinstance(source, dict):
+        return None
+    count = source.get("count" if normalized else "availableCount")
+    if type(count) is not int or not 0 <= count <= 2**53 - 1:
+        return None
+
+    slots = {"count": count, "expiresAt": None}
+    if not count:
+        return slots
+
+    # Positive Unix seconds through year 9999. Reject booleans and millisecond timestamps.
+    def valid_expiry(value):
+        return type(value) is int and 0 < value <= 253402300799
+
+    if normalized:
+        expiry = source.get("expiresAt")
+        if valid_expiry(expiry):
+            slots["expiresAt"] = expiry
+        return slots
+
+    credits = source.get("credits")
+    if not isinstance(credits, list) or len(credits) != count:
+        return slots
+    earliest = None
+    for credit in credits:
+        if not isinstance(credit, dict) or credit.get("status") != "available" or "expiresAt" not in credit:
+            return slots
+        expiry = credit["expiresAt"]
+        if expiry is None:
+            continue
+        if not valid_expiry(expiry):
+            return slots
+        if earliest is None or expiry < earliest:
+            earliest = expiry
+    slots["expiresAt"] = earliest
+    return slots
+
+
 def _read_codex_from_cache(cache_path: str) -> dict[str, Any] | None:
     if not cache_path:
         return None
@@ -183,7 +225,7 @@ def _read_codex_from_cache(cache_path: str) -> dict[str, Any] | None:
         if prev is None or pct_val < prev["remaining_percent"]:
             windows[slot] = {
                 "remaining_percent": pct_val,
-                "resets_at": row.get("resets_at"),
+                "resets_at": row.get("resets_at") if reset_ts else None,
                 "resets_local": _fmt_local_time(reset_ts),
             }
     if not windows:
@@ -193,6 +235,7 @@ def _read_codex_from_cache(cache_path: str) -> dict[str, Any] | None:
         "label": "ChatGPT",
         "status": "ok",
         "source": "local_cache",
+        "banked": _reset_slots(data, cache=True),
         "_plan": detect_plan("codex", data),
         "effective_remaining_percent": _compute_effective(windows),
         "windows": windows,
@@ -208,6 +251,7 @@ def _read_codex_app_server(codex_bin: Path, timeout: int = 18) -> dict[str, Any]
         "label": "ChatGPT",
         "status": "unavailable",
         "source": "codex app-server",
+        "banked": None,
         "effective_remaining_percent": None,
         "windows": {},
         "updated_at": _iso_now(),
@@ -269,6 +313,7 @@ def _read_codex_app_server(codex_bin: Path, timeout: int = 18) -> dict[str, Any]
             result["error"] = "rpc_error"
             return result
         res = msg.get("result") or {}
+        result["banked"] = _reset_slots(res)
         buckets = res.get("rateLimitsByLimitId") or {}
         if not buckets and isinstance(res.get("rateLimits"), dict):
             buckets = {"codex": res["rateLimits"]}
@@ -325,6 +370,7 @@ def collect_codex_quota(cfg: dict[str, Any], timeout: int = 18) -> dict[str, Any
             "label": "ChatGPT",
             "status": "paused",
             "source": "disabled",
+            "banked": None,
             "effective_remaining_percent": None,
             "windows": {},
             "updated_at": _iso_now(),
@@ -340,6 +386,7 @@ def collect_codex_quota(cfg: dict[str, Any], timeout: int = 18) -> dict[str, Any
             "label": "ChatGPT",
             "status": "unavailable",
             "source": "codex app-server",
+            "banked": None,
             "effective_remaining_percent": None,
             "windows": {},
             "updated_at": _iso_now(),
@@ -565,8 +612,10 @@ class QuotaCache:
         """Sanitized summary safe to expose to an LLM (no billing amounts, paths, or portraits)."""
         snap = self.get(force=force, non_blocking=False)
         snap.pop("_detected_plans", None)
-        # Keep local model names inside the app, including names chosen by the user.
+        # Provider dicts are shared with the app cache. Filter copies, never pop in place.
         providers = dict(snap.get("providers", {}))
+        if "codex" in providers:
+            providers["codex"] = {k: v for k, v in providers["codex"].items() if k != "banked"}
         if "ollama" in providers:
             providers["ollama"] = {k: v for k, v in providers["ollama"].items()
                                    if k not in ("models", "target_model")}

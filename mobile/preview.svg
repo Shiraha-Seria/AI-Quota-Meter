@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 352" role="img" aria-labelledby="title desc">
+  <title id="title">AI Quota Meter · iPhone 与 iPad 主屏幕</title>
+  <desc id="desc">用虚构数据演示订阅剩余额度、重置槽和真实任务模式下的进度布局。示意图并非设备截图。</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#122037"/><stop offset="1" stop-color="#122b33"/>
+    </linearGradient>
+    <g id="pulse" fill="none" stroke="#8dedd1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M0 9H4L7 2L12 16L15 9H20"/>
+    </g>
+    <style>
+      text {font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:15px;fill:#edf5ff}
+      .bold {font-size:17px;font-weight:650}
+      .title {font-size:16px;font-weight:600}
+      .muted {fill:#a8bfd3;font-size:13px}
+      .t {fill:#8dedd1;font-weight:600}
+      .p {fill:#e2bbff;font-weight:600}
+      .sub {fill:#bed0e4}
+      .accent {fill:#ffc584;font-weight:600}
+      .cap {fill:#bed0e4;font-size:15px;letter-spacing:1px}
+    </style>
+  </defs>
+  <rect width="1040" height="352" rx="28" fill="url(#bg)"/>
+  <text x="34" y="39" class="cap">iPhone  ·  概览</text>
+  <text x="418" y="39" class="cap">iPad  ·  超大号双栏</text>
+  <text x="1004" y="39" text-anchor="end" class="muted">示意图  /  虚构数据</text>
+  <g transform="translate(32 61)">
+    <rect width="354" height="230" rx="26" fill="#0d1928" stroke="#30485f"/>
+    <use href="#pulse" x="21" y="17"/>
+    <text x="51" y="32" class="title">模型监测</text>
+    <text x="332" y="32" class="muted" text-anchor="end">刚刚</text>
+    <text x="22" y="65" class="accent">2 项运行 · 1 项等我处理</text>
+    <text x="22" y="92" class="bold">整理学习计划</text>
+    <text x="332" y="92" text-anchor="end" class="muted">运行中</text>
+    <path d="M22 108H332" stroke="#21364d"/>
+    <text x="22" y="132" class="sub">ChatGPT Pro</text>
+    <text x="332" y="132" text-anchor="end" class="t">78.3%</text>
+    <text x="22" y="157" class="sub">Gemini Pro</text>
+    <text x="332" y="157" text-anchor="end" class="p">42.1%</text>
+    <text x="22" y="182" class="sub">可用重置槽 · Banked Reset</text>
+    <text x="332" y="182" class="t" text-anchor="end">2 次</text>
+    <text x="22" y="209" class="muted">API $28.56　 ·　 DS ¥66.28</text>
+  </g>
+  <g transform="translate(416 61)">
+    <rect width="592" height="230" rx="26" fill="#0d1928" stroke="#30485f"/>
+    <use href="#pulse" x="21" y="17"/>
+    <text x="51" y="32" class="title">模型监测</text>
+    <text x="569" y="32" class="muted" text-anchor="end">刚刚</text>
+    <path d="M284 52V207" stroke="#263c52"/>
+    <text x="22" y="67" class="accent">2 项运行 · 1 项等我处理</text>
+    <text x="22" y="98" class="bold">整理学习计划</text>
+    <text x="22" y="120" class="muted">运行中 · 12 次操作 · 查阅资料</text>
+    <text x="22" y="152" class="bold">确认下周里程碑</text>
+    <text x="22" y="174" class="muted">等我处理 · 2 个检查点</text>
+    <text x="22" y="206" class="sub">Codex</text>
+    <text x="256" y="206" class="t" text-anchor="end">24.3 tok/s</text>
+    <text x="312" y="67">ChatGPT Pro</text>
+    <text x="568" y="67" class="t" text-anchor="end">78.3%</text>
+    <text x="312" y="87" class="muted">本周 78.3%　·　5 小时 91.7%</text>
+    <text x="312" y="117">Gemini Pro</text>
+    <text x="568" y="117" class="p" text-anchor="end">42.1%</text>
+    <text x="312" y="137" class="muted">本周 76.4%　·　5 小时 42.1%</text>
+    <text x="312" y="171" class="sub">可用重置槽</text>
+    <text x="568" y="171" class="t" text-anchor="end">2 次</text>
+    <text x="312" y="206" class="sub">Ollama</text>
+    <text x="568" y="206" class="t" text-anchor="end">已就绪</text>
+  </g>
+  <text x="32" y="327" class="muted">AI Quota Meter　 /　 Scriptable　 ·　 Tailscale</text>
+  <text x="1008" y="327" text-anchor="end" class="muted">额度　 ·　 进度　 ·　 用量　 ·　 性能</text>
+</svg>

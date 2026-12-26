@@ -16,7 +16,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from core.codex_activity import Activity, _sample, plan_labels
 from core.collectors import QuotaCache
-from mcp_server.server import TOOLS, handle_request
+from mcp_server.server import STATUSLINE_URI, TOOLS, handle_request
 
 THREAD = "test-thread"
 SENTINEL = "DO_NOT_FORWARD_833"
@@ -198,16 +198,23 @@ class Dashboard(unittest.TestCase):
         self.assertEqual(set(sample), {"activity_enabled","activity"})
         self.assertNotIn(SENTINEL, str(sample))
         self.assertEqual(sample["activity"]["output"], 60)
-        cache._data = {"providers":{}}
+        slots = {"count": 7654321, "expiresAt": 2000123456}
+        cache._data = {"providers": {"codex": {"banked": slots, "effective_remaining_percent": 70}}}
         cache._fetched_at = time.monotonic()
         full = call("app_refresh_meter")["structuredContent"]
         self.assertEqual(full["subscriptions"][0]["name"], "ChatGPT · Tier A")
         self.assertIn(SENTINEL, str(full["subscriptions"]))
         self.assertEqual(full["plan_labels"], cfg["plan_labels"])
-        for name in ("open_quota_meter", "codex_statusline"):
-            model = str(call(name, activity_only=True))
-            for token in (SENTINEL,"Tier A","plan_labels","activity","portraits","test-thread"):
-                self.assertNotIn(token, model)
+        self.assertEqual(full["providers"]["codex"]["banked"], slots)
+        summary = call("open_quota_meter", activity_only=True)
+        self.assertEqual(summary["structuredContent"]["providers"]["codex"], {"effective_remaining_percent": 70})
+        status = handle_request("resources/read", {"uri": STATUSLINE_URI}, cache)
+        self.assertIn("ChatGPT 70%", status["contents"][0]["text"])
+        for response in (summary, call("codex_statusline"), status):
+            for token in (SENTINEL,"Tier A","plan_labels","activity","portraits","test-thread",
+                          "banked","expiresAt","7654321","2000123456"):
+                self.assertNotIn(token, str(response))
+        self.assertEqual(call("app_refresh_meter")["structuredContent"]["providers"]["codex"]["banked"], slots)
 
 
 if __name__ == "__main__":
