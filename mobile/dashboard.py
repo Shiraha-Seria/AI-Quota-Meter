@@ -7,7 +7,7 @@ import time
 
 from core.codex_activity import Activity
 from core.collectors import QuotaCache, collect_local_subscriptions, _parse_iso_timestamp
-from core.config import load_config
+from core.config import find_codex_bin, load_config
 from core.subscriptions import subscription_view
 from jobs import collect
 
@@ -74,7 +74,7 @@ def details(sample):
     if not sample:
         return None
     detail = {key: sample.get(key) for key in (
-        "at", "active", "context", "cache", "rate", "duration", "rounds", "used", "limit", "output", "tools")}
+        "sampledModel", "reportedModel", "at", "active", "context", "cache", "rate", "duration", "rounds", "used", "limit", "output", "tools")}
     recent = sample.get("recent", [])
     detail["recent"] = [speed for duration, speed in recent]
     detail["durations"] = [duration for duration, speed in recent]
@@ -95,8 +95,13 @@ def widget_view(snapshot, view):
         out.update(providers=desktop["providers"], banked=desktop["banked"], wallet=desktop.get("wallet"))
     if view.endswith("performance"):
         out["activity"] = desktop.get("activity")
+    elif view.endswith("usage") and desktop.get("activity"):
+        out["activity"] = {k: desktop["activity"].get(k) for k in ("sampledModel", "reportedModel", "tokens")}
     elif view in ("home", "wide-home") and desktop.get("activity"):
         out["activity"] = {k: desktop["activity"].get(k) for k in ("rate", "cache", "context")}
+        if view == "wide-home":
+            for k in ("sampledModel", "reportedModel", "tokens"):
+                out["activity"][k] = desktop["activity"].get(k)
     return dict(snapshot, jobs=dict(short, items=items), desktop=out)
 
 
@@ -132,6 +137,9 @@ class Dashboard:
                 snap = self.cache.get()
                 labels = subscription_view(cfg, collect_local_subscriptions(cfg),
                                            snap.get("_detected_plans", {}))["plan_labels"]
+                if self.activity:
+                    enabled = cfg.get("enable_cloud_probes") is True and snap.get("cloud_enabled") is True
+                    self.cache.account_tokens.refresh(find_codex_bin(cfg) if enabled else None)
                 self.latest = (snap, labels)
                 delay = cfg["refresh_interval_seconds"]
             except (OSError, ValueError, KeyError, TypeError, OverflowError, AttributeError):
@@ -151,5 +159,7 @@ class Dashboard:
         now = int(time.time())
         snap, plans = self.latest
         desktop = dashboard(snap, plans, now)
+        if self.activity and not desktop["paused"] and self.cache.account_tokens.current:
+            activity = dict(activity or {"recent": [], "durations": []}, tokens=self.cache.account_tokens.current)
         desktop.update(wallet=wallet, activity=activity, busy=bool(activity and activity.get("active")))
         return dict(version=2, now=now, desktop=desktop, jobs=jobs)

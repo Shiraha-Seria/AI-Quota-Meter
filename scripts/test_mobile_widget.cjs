@@ -33,6 +33,8 @@ async function sample(family,param,fixture,delay,battery=.8,charging=false) {
     async loadJSON(){
       assert.equal(this.headers["X-Quota-View"],"1");
       assert.equal(this.headers["X-Quota-Widget"],view);
+      assert.equal(this.headers["X-Quota-Widget-Version"],"2.2");
+      assert.equal(this.headers["X-Quota-Launch"],"widget");
       assert.equal(this.onRedirect({}),null);
       assert.equal(this.timeoutInterval,7);
       if(!fixture)throw Error("offline");
@@ -67,7 +69,10 @@ async function sample(family,param,fixture,delay,battery=.8,charging=false) {
         assert(labels.includes("$28.56"));
       }
       if(mode==="process"||mode==="home")assert(labels.includes("整理学习计划"));
-      if(mode==="performance")assert(labels.includes("24.3 tok/s"));
+      if(mode==="performance"){
+        assert(labels.includes("24.3 tok/s")&&labels.includes("gpt-6.3-astra"));
+        for(const part of ["01/08","120K","830K","28.5M"])assert(labels.includes(part),family+part);
+      }
       if(!fixture.desktop.wallet)assert(!labels.includes("28.56"));
       if(!fixture.jobs.items.length)assert(!labels.includes("学习计划"));
       assert(labels.includes("演示"));

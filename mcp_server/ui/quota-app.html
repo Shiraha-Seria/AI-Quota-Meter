@@ -281,7 +281,7 @@
   .kpis > div:nth-child(2) { justify-items: center; }
   .kpis.timing { padding: 6px 0; }
   .kpis.timing b { font-size: 13px; }
-  .perf .legend { margin-top: 9px; }
+  .perf .legend { margin-top: 9px; overflow-wrap: anywhere; }
   .spark { display:block; width:100%; height:48px; color:var(--accent-gpt); margin:5px 0; }
   .perf summary { cursor:pointer; list-style:none; padding-top:8px; color:var(--text-secondary); display:flex; justify-content:space-between; font-size:12px; }
   .perf summary::-webkit-details-marker { display:none; }
@@ -470,12 +470,26 @@
     const times = rows.map(x=>x[0]).filter(isNum);
     const rates = rows.map(x=>x[1]).filter(isNum);
     const stat = (name, value) => '<div><span>'+name+'</span><b>'+value+'</b></div>';
+    const t = a.tokens;
+    const route = a.reportedModel ? ((a.sampledModel && a.sampledModel !== a.reportedModel ? a.sampledModel+' → ' : '')+a.reportedModel)
+      : '未报告'+(a.sampledModel ? ' · 采样 '+a.sampledModel : '');
+    const short = v => isNum(v) ? new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:2}).format(v) : '—';
+    const exact = v => isNum(v) ? v.toLocaleString('zh-CN') : '—';
+    const stamp = (t?.date || '').slice(5).replace('-','/');
+    const start = (t?.weekStart || '').slice(5).replace('-','/');
     const clock = a.at ? timeText(a.at*1000) : '';
     const label = !a.at ? '等待读数' : !a.active ? '上轮' : Date.now()/1000-a.at > 45 ? '等待用量' : '进行中';
     const markup = '<div class="perf-title"><strong>Codex · 最近活跃对话</strong><span>'+label+' '+clock+'</span></div>'+
       '<div class="kpis">'+stat('整轮 tok/s',digits(a.rate))+stat('缓存命中',pct(a.cache))+stat('上下文',pct(a.context))+'</div>'+
       track(a.context, a.context>=90 ? 'var(--warn)' : 'var(--accent-oll)')+
+      '<div class="legend"><span>GPT 实际路由</span><b>'+esc(route)+'</b></div>'+
+      '<div class="legend"><span>账号 Token '+esc(stamp)+'</span><b>'+
+        (!t ? '未报告' : !stamp ? '总计 '+short(t.lifetime) : '日 '+short(t.day)+' · 周 '+short(t.week)+' · 累计 '+short(t.cumulative))+'</b></div>'+
       '<details '+ (state.open ? 'open' : '') +'><summary>已完成 '+digits(a.rounds)+' 轮 · 输出 '+digits(a.output)+' tok</summary>'+
+      (t ? '<div class="legend"><span>日 '+esc(stamp)+'</span><span>'+exact(t.day)+'</span></div>'+
+      '<div class="legend"><span>周 '+esc(start && start+'–'+stamp)+'</span><span>'+exact(t.week)+'</span></div>'+
+      '<div class="legend"><span>累计 · 52 周</span><span>'+exact(t.cumulative)+'</span></div>'+
+      '<div class="legend"><span>账号总计</span><span>'+exact(t.lifetime)+'</span></div>' : '')+
       '<div class="legend"><span>近 '+rows.length+' 轮 · tok/s</span><span>峰值 '+(rates.length ? digits(Math.max(...rates)) : '—')+'</span></div>'+
       spark(rows)+'<div class="kpis timing">'+stat('整轮用时',duration(a.duration))+stat('工具用时',duration(a.tools))+
       stat('近轮均时',duration(times.length ? times.reduce((a,b)=>a+b,0)/times.length : null))+'</div>'+

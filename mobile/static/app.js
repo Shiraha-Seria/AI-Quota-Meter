@@ -137,6 +137,28 @@ function price(n,unit="¥") {
   const v=Math.abs(n);
   return (n<0?"−":"")+(v>0&&v<.01?"<":"")+prefix+(v>0 && v<0.01 ? 0.01 : v).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
 }
+function gptUsage(desk) {
+  const a=desk?.activity, t=a?.tokens;
+  const card=id("token-summary");
+  card.hidden=!a||desk.paused;
+  if(card.hidden){card.replaceChildren();id("account-usage").replaceChildren();return;}
+  const route=a.reportedModel
+    ?(a.sampledModel&&a.sampledModel!==a.reportedModel?a.sampledModel+" → ":"")+a.reportedModel
+    :"未报告"+(a.sampledModel?" · 采样 "+a.sampledModel:"");
+  const stamp=(t?.date||"").slice(5).replace("-","/");
+  const start=(t?.weekStart||"").slice(5).replace("-","/");
+  const short=v=>number(v)?new Intl.NumberFormat("en",{notation:"compact",maximumFractionDigits:2}).format(v):"—";
+  const title="账号 Token"+(stamp?" · "+stamp:"");
+  const totals=!t?"未报告":!stamp?"总计 "+short(t.lifetime):
+    "日 "+short(t.day)+" · 周 "+short(t.week)+" · 累计 "+short(t.cumulative);
+  detailRows(card.id,[["GPT 实际路由",route,a.reportedModel?"mint":""],[title,totals,"sky"]]);
+  detailRows("account-usage",[
+    ["GPT 实际路由",route,a.reportedModel?"mint":""],
+    ["Token · 日"+(stamp?" "+stamp:""),countText(t?.day)],
+    ["周"+(start?" "+start+"–"+stamp:""),countText(t?.week)],
+    ["累计 · 52 周",countText(t?.cumulative)],
+    ["账号总计",countText(t?.lifetime)]]);
+}
 function detailRows(target,rows){
   id(target).replaceChildren(...rows.map(([label,value,color])=>{
     const row=elem("div",null,"value-row");
@@ -313,6 +335,7 @@ function render() {
     showJobs();
     document.querySelector(".wallet").hidden=!model.desktop;
     id("performance").hidden=!model.desktop;
+    gptUsage(model.desktop);
     if(model.desktop)showQuota();
   } else {
     id("connection").textContent="未连接";

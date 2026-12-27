@@ -50,8 +50,9 @@
     <text x="22" y="67" class="accent">2 项运行 · 1 项等我处理</text>
     <text x="22" y="98" class="bold">整理学习计划</text>
     <text x="22" y="120" class="muted">运行中 · 12 次操作 · 查阅资料</text>
-    <text x="22" y="152" class="bold">确认下周里程碑</text>
-    <text x="22" y="174" class="muted">等我处理 · 2 个检查点</text>
+    <text x="22" y="148" class="muted">GPT 实际路由</text>
+    <text x="256" y="148" class="t" text-anchor="end">gpt-6.3-astra</text>
+    <text x="22" y="176" class="muted">Token 01/08　日 120K　周 830K</text>
     <text x="22" y="206" class="sub">Codex</text>
     <text x="256" y="206" class="t" text-anchor="end">24.3 tok/s</text>
     <text x="312" y="67">ChatGPT Pro</text>

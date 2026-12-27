@@ -1,4 +1,4 @@
-// 模型监测 · 自适应刷新 2.1 · MIT 公开版 · iPhone / iPad · 参数留空，或填 任务、用量、性能。
+// 模型监测 · 自适应刷新 2.2 · MIT 公开版 · iPhone / iPad · 参数留空，或填 任务、用量、性能。
 // 脚本包含本人的私网地址。只读同一台电脑，不存储任务、余额或登录凭据。
 const base = "__ORIGIN__";
 const meter=new ListWidget();
@@ -60,7 +60,7 @@ let state;
 try{
   if(!/^https:\/\/[a-z0-9.-]+\.ts\.net:8443$/i.test(base))throw Error();
   const query=new Request(base+"/api/status");
-  query.headers={"X-Quota-View":"1","X-Quota-Widget":wide?"wide-"+key:key,"Cache-Control":"no-cache"};
+  query.headers={"X-Quota-View":"1","X-Quota-Widget":wide?"wide-"+key:key,"X-Quota-Widget-Version":"2.2","X-Quota-Launch":config.runsInWidget?"widget":"preview","Cache-Control":"no-cache"};
   query.timeoutInterval=7;
   query.onRedirect=()=>null;
   const result=await query.loadJSON();
@@ -123,7 +123,7 @@ if(!state){
   const slots=d?.paused?"已暂停":oldBank?"待更新":reported?bank.count+" 次":"未报告";
   function banked(box){
     const expiry=slots.endsWith("次")&&bank.expiresAt&&tall?" · "+when(bank.expiresAt)+" 到期":"";
-    pair(box,mini?"重置槽":tall?"可用重置槽":"可用重置槽 · Banked Reset",slots+expiry,oldBank?amber:reported&&!d.paused&&bank.count?mint:sub,mini?11:12,"usage");
+    pair(box,mini?"重置槽":tall?"可用重置槽":"可用重置槽 · Banked Reset",slots+expiry,oldBank?amber:reported&&!d.paused&&bank.count?mint:sub,tall?12:11,"usage");
   }
   const remaining=item=>!item?"待更新":d.paused?"已暂停":item.stale||!item.measured||now-item.measured>=900?"待更新":n(item.left,"%");
   const title=job=>job?.name||"未命名任务";
@@ -157,14 +157,14 @@ if(!state){
           pair(box,caption+"  "+(v.stale?"待更新":n(v.left,"%")),v.reset?"重置 "+when(v.reset):"重置未报告",sub,11,"home");
         }
       }
-      if(!mini)box.addSpacer(3);
+      if(!mini&&(tall||key!=="usage"))box.addSpacer(3);
     }
   }
   function amounts(box,details){
     if(details&&!wide)quota(box,tall);
-    if(!mini)pair(box,"Ollama",localState,blue,12,"usage");
-    if(has(w?.api_usd))pair(box,"OpenAI API",priceApi,ink,mini?11:12,"usage");
-    if(has(w?.deepseek_cny))pair(box,"DeepSeek",priceDS,ink,mini?11:12,"usage");
+    if(!mini)pair(box,"Ollama",localState,blue,tall?12:11,"usage");
+    if(has(w?.api_usd))pair(box,"OpenAI API",priceApi,ink,tall?12:11,"usage");
+    if(has(w?.deepseek_cny))pair(box,"DeepSeek",priceDS,ink,tall?12:11,"usage");
     if(details&&tall&&w){
       box.addSpacer(4);
       if(has(w.today_cny))pair(box,"今日费用",money(w.today_cny,"¥"));
@@ -172,19 +172,51 @@ if(!state){
       pair(box,"本机文件",when(w.measured));
     }
   }
+  function tokenLines(box,full=false){
+    if(!a||d?.paused)return;
+    const u=a.tokens;
+    const stamp=(u?.date||"").slice(5).replace("-","/");
+    const start=(u?.weekStart||"").slice(5).replace("-","/");
+    const short=v=>{
+      if(!has(v))return "—";
+      for(const [unit,k] of [["T",1e12],["B",1e9],["M",1e6],["K",1e3]])if(v>=k)return Number((v/k).toFixed(2))+unit;
+      return String(v);
+    };
+    const route=a.reportedModel
+      ?(!mini&&a.sampledModel&&a.sampledModel!==a.reportedModel?a.sampledModel+" → ":"")+a.reportedModel
+      :"未报告"+(!mini&&a.sampledModel?" · 采样 "+a.sampledModel:"");
+    pair(box,mini?"路由":"GPT 实际路由",route,a.reportedModel?mint:sub,mini?10:11,"performance");
+    if(!u){pair(box,"Token","未报告",sub,11);return;}
+    if(full){
+      pair(box,"日 Token  "+stamp,short(u.day),blue);
+      pair(box,"周  "+(start?start+"–"+stamp:""),short(u.week),blue);
+      pair(box,"累计 · 52 周",short(u.cumulative),pink);
+      pair(box,"账号总计",short(u.lifetime),sub);
+    }else if(mini){
+      pair(box,"日 "+stamp,short(u.day),blue,10);
+      pair(box,"周 / 累计",short(u.week)+" / "+short(u.cumulative),blue,10);
+    }else{
+      const numbers=stamp?"日 "+short(u.day)+" · 周 "+short(u.week)+" · 累计 "+short(u.cumulative):"账号总计 "+short(u.lifetime);
+      pair(box,"Token "+stamp,numbers,blue,11,"performance");
+    }
+  }
   function perf(box){
-    if(!a){text(box,d?.paused?"额度已暂停":"等待性能采样",14,amber);return;}
-    text(box,n(a.rate," tok/s"),mini?19:24,mint,true);
-    pair(box,"上下文",n(a.context,"%"),blue);
-    pair(box,"缓存",n(a.cache,"%"),pink);
+    if(!a||d?.paused){text(box,d?.paused?"额度已暂停":"等待性能采样",14,amber);return;}
+    text(box,n(a.rate," tok/s"),mini?16:tall?24:19,mint,true);
+    tokenLines(box,tall);
+    if(mini){
+      pair(box,"缓存 / 上下文",n(a.cache,"%")+" / "+n(a.context,"%"),pink,10);
+      return;
+    }
+    pair(box,"缓存 / 上下文",n(a.cache,"%")+" / "+n(a.context,"%"),pink,12);
     pair(box,"已完成",n(a.rounds," 轮"));
-    if(!mini)pair(box,"本轮 / 工具",n(a.duration,"s")+" / "+n(a.tools,"s"));
+    pair(box,"本轮 / 工具",n(a.duration,"s")+" / "+n(a.tools,"s"));
     if(tall){
       box.addSpacer(7);
       pair(box,"上下文用量",n(a.used)+" / "+n(a.limit));
       pair(box,"输出",n(a.output," tok"));
-      const rates=a.recent.filter(has);
-      const durations=a.durations.filter(has);
+      const rates=(a.recent||[]).filter(has);
+      const durations=(a.durations||[]).filter(has);
       pair(box,"近期峰值",rates.length?Math.max(...rates)+" tok/s":"—");
       pair(box,"近期平均用时",durations.length?(durations.reduce((t,v)=>t+v,0)/durations.length).toFixed(1)+"s":"—");
     }
@@ -197,11 +229,12 @@ if(!state){
     const left=cols.addStack();left.layoutVertically();
     cols.addSpacer(22);
     const right=cols.addStack();right.layoutVertically();
-    if(mode==="usage"){amounts(left,true);quota(right,true);banked(right);right.addSpacer(7);tasks(right,2,true);}
+    if(mode==="usage"){amounts(left,true);tokenLines(left);quota(right,true);banked(right);right.addSpacer(7);tasks(right,2,true);}
     else if(mode==="performance"){perf(left);tasks(right,4,true);}
     else if(mode==="process"){tasks(left,5,true);quota(right,true);banked(right);right.addSpacer(5);amounts(right,false);}
     else{
       tasks(left,4,true);
+      tokenLines(left);
       left.addSpacer(8);pair(left,"Codex",n(a?.rate," tok/s"),mint,13,"performance");
       pair(left,"缓存 / 上下文",n(a?.cache,"%")+" / "+n(a?.context,"%"),blue);
       quota(right,true);banked(right);right.addSpacer(6);amounts(right,false);
@@ -212,6 +245,7 @@ if(!state){
   }else if(mode==="usage"){
     amounts(meter,true);
     banked(meter);
+    if(!mini)tokenLines(meter);
   }else if(mode==="performance"){
     perf(meter);
   }else{

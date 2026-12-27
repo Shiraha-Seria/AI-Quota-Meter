@@ -47,6 +47,7 @@
       <div class="billing" id="billing"></div>
       <div class="small" id="quota-info"></div>
     </section>
+    <section class="panel" id="token-summary" hidden></section>
     <details class="panel" id="performance">
       <summary><strong>Codex 性能</strong><span id="speed"></span></summary>
       <div id="metrics"></div>
@@ -66,7 +67,7 @@
     <div class="note">对话按本轮已完成的工具操作计数，后台任务按已完成事件和检查点计数。未提供总步骤时只显示进展。名称来自桌面任务列表，默认隐藏名称，只有显式启用才读取。</div>
   </section>
   <section id="usage" class="stack" hidden>
-    <section class="panel"><div class="head"><h2>ChatGPT</h2><small id="chat-plan"></small></div><div id="chat-lines"></div></section>
+    <section class="panel"><div class="head"><h2>ChatGPT</h2><small id="chat-plan"></small></div><div id="account-usage"></div><div id="chat-lines"></div></section>
     <section class="panel"><div class="head"><h2>Gemini</h2><small id="gem-plan"></small></div><div id="gem-lines"></div></section>
 
     <section class="panel"><div class="head"><h2>Ollama</h2><small>本机</small></div><div id="local-lines"></div></section>
@@ -75,7 +76,7 @@
   </section>
   <section id="setup" class="stack" hidden>
     <section class="panel setup">
-      <h2>iPhone 与 iPad 小组件 · 2.1</h2>
+      <h2>iPhone 与 iPad 小组件 · 2.2</h2>
       <div class="widget-example">
         <div class="head"><b>模型监测</b><small>示例</small></div>
         <strong>整理学习计划</strong>
@@ -92,7 +93,7 @@
       <button class="copy" id="copy">复制通用小组件脚本</button>
       <p role="status" id="copy-state"></p>
       <textarea id="source" readonly hidden aria-label="小组件脚本"></textarea>
-      <p>可添加多个组件。参数留空为概览，也可填「任务」「用量」「性能」分别查看。脚本含私网地址，请勿公开分享。</p>
+      <p>可添加多个组件。参数留空为概览，也可填「任务」「用量」「性能」分别查看。性能页显示 GPT 路由与账号 Token。脚本含私网地址，请勿公开分享。</p>
     </section>
     <section class="panel setup">
       <h2>主屏幕与同步</h2>

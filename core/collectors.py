@@ -27,6 +27,7 @@ import urllib.request
 from . import __version__
 from .config import find_agy_bin, find_codex_bin, load_config
 from .codex_activity import Activity
+from .token_activity import AccountTokens
 from .subscriptions import PROVIDERS, detect_plan, save_plan, subscription_view
 
 
@@ -518,6 +519,7 @@ class QuotaCache:
     def __init__(self, explicit_config_path: str | Path | None = None) -> None:
         self.explicit_config_path = explicit_config_path
         self._activity = Activity()
+        self.account_tokens = AccountTokens()
         self._lock = threading.Lock()
         self._data: dict[str, Any] | None = None
         self._fetched_at: float = 0.0
@@ -579,7 +581,10 @@ class QuotaCache:
         """App-only updates never call a provider or return chat identifiers."""
         cfg = load_config(self.explicit_config_path)
         enabled = cfg.get("show_codex_activity") is True
-        return {"activity_enabled": enabled, "activity": self._activity.read() if enabled else {}}
+        activity = self._activity.read() if enabled else {}
+        if enabled and cfg.get("enable_cloud_probes") is True and self.account_tokens.current:
+            activity["tokens"] = self.account_tokens.current
+        return {"activity_enabled": enabled, "activity": activity}
 
     def _app_plans(self, cfg, detected):
         cards = collect_local_subscriptions(cfg)
@@ -605,6 +610,9 @@ class QuotaCache:
         snap = self.get(force=force or direct, direct=direct)
         snap.update(self._app_plans(cfg, snap.pop("_detected_plans", {})))
         snap["portraits"] = load_optional_portraits(cfg)
+        allowed = (cfg.get("show_codex_activity") is True and cfg.get("enable_cloud_probes") is True
+                   and snap.get("cloud_enabled") is True)
+        self.account_tokens.refresh(find_codex_bin(cfg) if allowed else None, force=force)
         snap.update(self.get_app_activity())
         return snap
 

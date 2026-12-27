@@ -20,6 +20,7 @@ if str(ROOT_DIR) not in sys.path:
 
 from core.collectors import QuotaCache, _fmt_local_time, _parse_iso_timestamp
 from core.subscriptions import CYCLES, PROVIDERS, SUGGESTIONS
+from core.token_activity import route_text, token_text
 
 
 BG = "#141B29"
@@ -245,7 +246,7 @@ class DesktopMeter:
             if text != self.reset_label.cget("text"):
                 self.reset_label.configure(text=text)
         if not self.busy and self.next_refresh and time.monotonic() >= self.next_refresh:
-            self.refresh_async(force=True)
+            self.refresh_async(force=False)
         self.root.after(300, self._tick)
 
     def _render(self) -> None:
@@ -345,6 +346,9 @@ class DesktopMeter:
             status = "  ·  ".join(("Codex 整轮 " + value("rate", " tok/s"), "缓存 " + value("cache", "%"),
                                   "上下文 " + value("context", "%")))
             tk.Label(self.body, text=status, bg=BG, fg=INK, font=("Segoe UI", 9)).pack(anchor="w", pady=(6,0))
+            for line in ("GPT 实际路由   " + route_text(activity), token_text(activity.get("tokens"))):
+                tk.Label(self.body, text=line, bg=BG, fg=GPT, font=("Segoe UI", 8), justify="left",
+                         wraplength=352).pack(anchor="w", pady=(3, 0))
         self.footer.configure(text=f"本机采集 · 更新于 {data.get('collected_at', '--')}")
 
 

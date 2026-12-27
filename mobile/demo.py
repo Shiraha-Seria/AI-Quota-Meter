@@ -30,6 +30,9 @@ def preview():
                    banked=dict(status="ok", count=2, measured=minute, expiresAt=minute + 86400, validUntil=minute + 240),
                    wallet=dict(api_usd=28.56, deepseek_cny=66.28, today_cny=0.82, month_cny=21.40, measured=minute),
                    activity=dict(at=now, active=True, rate=24.3, cache=97.2, context=41, rounds=12, duration=136,
+                                 sampledModel="gpt-6.3-astra", reportedModel="gpt-6.3-astra",
+                                 tokens=dict(date="2026-01-08", weekStart="2026-01-04", day=120000,
+                                             week=830000, cumulative=28500000, lifetime=54200000),
                                  tools=16.7, used=84000, limit=204800, output=3200,
                                  recent=[20, 21, 24, 19, 25, 22, 21, 28, 23, 24.3],
                                  durations=[110, 100, 98, 117, 129, 94, 100, 114, 112, 129]))

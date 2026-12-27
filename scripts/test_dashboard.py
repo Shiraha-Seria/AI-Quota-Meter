@@ -79,6 +79,64 @@ class Dashboard(unittest.TestCase):
                 THREAD, str(self.i), status, start, 10000, self.i, pos, end)
         return start
 
+    def models(self, *, reported=None, requested="gpt-6.3-astra", wrong=False):
+        at = START + (self.i+1)*60 + 1
+        stamp = datetime.fromtimestamp(at, timezone.utc).isoformat()
+        meta = dict(timestamp=stamp, ordinal=3)
+        body = line(dict(**meta, type="token_usage_record",
+                         payload=dict(thread_id=THREAD, turn_id=str(self.i+1), model=requested)))
+        if reported:
+            payload = dict(type="model_reroute", from_model=requested, to_model=reported,
+                           turn_id="wrong" if wrong else str(self.i+1))
+            body += line(dict(**meta, type="event_msg", payload=payload))
+        return self.add_turn(None, override=body+report(77, at))
+
+    def test_sampling_is_not_a_server_route(self):
+        self.models()
+        row = self.meter.read()
+        self.assertEqual(row["sampledModel"], "gpt-6.3-astra")
+        self.assertNotIn("reportedModel", row)
+        self.assertEqual(row["output"], 17)
+
+    def test_rerouted_event_is_turn_scoped(self):
+        self.models(reported="gpt-5.3-codex")
+        self.assertEqual(self.meter.read()["reportedModel"], "gpt-5.3-codex")
+        self.models(reported="gpt-5.2", wrong=True)
+        self.assertNotIn("reportedModel", self.meter.read())
+        self.add_turn(100)
+        self.assertNotIn("sampledModel", self.meter.read())
+
+    def test_untrusted_models_and_nested_examples(self):
+        self.models(reported="gpt-6-not-a-model", requested="gpt-6 private title")
+        row = self.meter.read()
+        for field in ("reportedModel", "sampledModel"):
+            self.assertNotIn(field, row)
+        sample = dict(type="model_reroute", from_model="gpt-6.3-astra", to_model="gpt-5.2")
+        self.add_turn(None, override=line(dict(type="response_item", payload=sample)))
+        self.assertNotIn("reportedModel", self.meter.read())
+
+    def test_reported_log_requires_thread_turn_and_exact_marker(self):
+        at = self.models()
+        logs = self.root / "logs_2.sqlite"
+        execute(logs, "CREATE TABLE logs(thread_id,ts,ts_nanos,target,level,feedback_log_body)")
+        def record(n, text, turn="2", target="codex_core::session", thread=THREAD):
+            execute(logs, "INSERT INTO logs VALUES(?,?,?,?,?,?)", thread, at+1, n, target, "INFO",
+                    "run_sampling_request{turn_id="+turn+" model=gpt-6.3-astra} "+text)
+        different = "server reported model gpt-5.2 while requested model was gpt-6.3-astra"
+        record(1, different, turn="20")
+        record(2, different, target="untrusted_source")
+        record(3, different, thread="another")
+        record(4, different+" extra")
+        self.assertNotIn("reportedModel", self.meter.read())
+        record(5, different)
+        self.assertEqual(self.meter.read()["reportedModel"], "gpt-5.2")
+        record(6, "server reported model gpt-6.3-astra (matches requested model)")
+        self.assertEqual(self.meter.read()["reportedModel"], "gpt-6.3-astra")
+        record(7, "server reported model gpt-6.3-sol (matches requested model)")
+        self.assertNotIn("reportedModel", self.meter.read())
+        execute(logs, "DROP TABLE logs")
+        self.assertIn("output", self.meter.read())
+
     def test_wall_time_and_overlapping_tools(self):
         t = self.add_turn(303) * 1000
         for left, right, kind in [(-1000, 1200, "commandExecution"), (200, 2000, "mcpToolCall"),
@@ -198,6 +256,10 @@ class Dashboard(unittest.TestCase):
         self.assertEqual(set(sample), {"activity_enabled","activity"})
         self.assertNotIn(SENTINEL, str(sample))
         self.assertEqual(sample["activity"]["output"], 60)
+        cache.account_tokens.current = {"day": 123456789, "date": "2026-01-08"}
+        local = call("app_refresh_meter", activity_only=True)["structuredContent"]["activity"]
+        self.assertEqual(local["tokens"]["day"],123456789)
+        self.assertNotIn("123456789", str(call("app_refresh_meter", activity_only=True).get("content")))
         slots = {"count": 7654321, "expiresAt": 2000123456}
         cache._data = {"providers": {"codex": {"banked": slots, "effective_remaining_percent": 70}}}
         cache._fetched_at = time.monotonic()
@@ -211,7 +273,7 @@ class Dashboard(unittest.TestCase):
         status = handle_request("resources/read", {"uri": STATUSLINE_URI}, cache)
         self.assertIn("ChatGPT 70%", status["contents"][0]["text"])
         for response in (summary, call("codex_statusline"), status):
-            for token in (SENTINEL,"Tier A","plan_labels","activity","portraits","test-thread",
+            for token in ("123456789","reportedModel","sampledModel",SENTINEL,"Tier A","plan_labels","activity","portraits","test-thread",
                           "banked","expiresAt","7654321","2000123456"):
                 self.assertNotIn(token, str(response))
         self.assertEqual(call("app_refresh_meter")["structuredContent"]["providers"]["codex"]["banked"], slots)

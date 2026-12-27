@@ -189,3 +189,9 @@ Verify `open_quota_meter.structuredContent.meter_version` in the intended client
 - `mobile/serve.py` is opt-in. It shares the public collectors and plan preferences. A separate worker runs on the configured interval. Widget requests never start a provider call. Only `--tailscale` requests a foreground HTTPS listener for the same signed-in user. Keep Funnel off. If 8443 is occupied, leave the current service in place.
 - Task state, display names, local activity summaries and the optional balance export have separate command-line switches. The default never opens task databases. Only enable names after checking them for personal information. Do not copy private icons, generated scripts, local configs or billing sessions into a release.
 - Test with `python -B scripts/test_resets.py` and `python -B scripts/test_mobile.py`. The optional Node.js simulation runs the packaged script. Confirm WidgetKit scheduling separately on a physical device, as described in the [mobile guide](mobile/README.md).
+
+## Account token activity and model provenance
+
+- Keep the official account/usage/read totals in the app-only activity object. Calendar weeks start Sunday. Label the last reported date and distinguish the current 52-week chart window from account lifetime. See the [Codex chart implementation](https://github.com/openai/codex/blob/main/codex-rs/tui/src/analytics/activity_chart.rs).
+- A token usage record can reflect [sampling settings](https://github.com/openai/codex/blob/main/codex-rs/core/src/session/mod.rs). Only a matching server diagnostic or explicit reroute can populate the reported model. Unknown stays unknown. Never expose thread or turn identifiers, event text, or raw daily records.
+- A desktop activity-only poll cannot initiate a provider request. Respect the cloud switch and mobile activity opt-in. No sign-in, redeem, or inference methods are needed. Run the token and dashboard suites alongside the existing checks.

@@ -14,6 +14,12 @@
 
 **ChatGPT 可用重置槽** 表示当前账户收到、可留待以后使用的 Codex 重置次数。MCP App、桌面小窗（包括紧凑布局）和移动端显示同一口径。数据来自官方只读字段，只有明确返回零才显示 0 次。未提供时显示「未报告」。样本过旧或已知时限已到时提示更新。只有完整明细支持时才显示最近到期时间。重置槽与每周及 5 小时额度、API 余额分开计算。项目没有购买或兑换操作。详见 [OpenAI 说明](https://help.openai.com/en/articles/20001498-how-resets-work-in-codex)。
 
+**GPT 实际路由** 与采样模型分开。面板只接受本轮的 Codex 服务端回报或明确的模型改道事件。没有回报时显示「未报告」，采样模型另列。模型别名不能说明内部部署或性能变化。
+
+**账号 Token** 采用 [Codex 只读用量接口](https://learn.chatgpt.com/docs/app-server) 的数据。日和周显示最近上报日期与该日所在的周，周日为第一天。累计覆盖包含本周的 52 周，账号总计取官方 lifetimeTokens。统计按账号汇总，无法由此计算每种 GPT 的单独消耗或剩余百分比。可在 Codex 用 [日、周、累计视图](https://learn.chatgpt.com/docs/developer-commands?surface=cli) 对照。
+
+在个人配置中将 `show_codex_activity` 设为 `true` 可开启桌面和 MCP App 的统计。手机另用 `--activity`。开启云额度查询后，账号汇总通常缓存 15 分钟。数据只在显示端使用，模型工具和 CLI 状态栏均不接收这些字段。
+
 [![手机概览和 iPad 双栏演示，全部使用虚构数据](mobile/preview.svg)](mobile/README.md)
 
 ### 先在电脑预览移动版
@@ -98,6 +104,7 @@ codex mcp add ai_quota_meter -- python3 -X utf8 /absolute/path/to/ai-quota-meter
 
 ```bash
 python -B scripts/test_dashboard.py
+python -B scripts/test_token_activity.py
 python -B scripts/test_subscriptions.py
 python -B scripts/test_resets.py
 python -B scripts/test_mobile.py

@@ -163,3 +163,8 @@ footer{color:#8da0bb;gap:4px;padding:13px 4px 2px;flex-wrap:wrap}
 [hidden]{display:none!important}
 #quota-info:empty{display:none}
 #billing:not(:empty){padding-top:12px}
+#token-summary .value-row:first-child,#account-usage .value-row:first-child{border:0;padding-top:0}
+#token-summary .value-row:last-child{padding-bottom:0}
+#token-summary .value-row b,#account-usage .value-row b{min-width:0;white-space:normal;overflow-wrap:anywhere;text-align:right}
+#token-summary .value-row{font-size:12px;flex-wrap:wrap;gap:4px 10px}
+#account-usage:empty{display:none}

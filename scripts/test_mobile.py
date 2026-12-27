@@ -88,6 +88,13 @@ class Routes(unittest.TestCase):
                 if not count:
                     self.assertNotIn(b'"name"', body)
                 desk = data["desktop"]
+                if view in ("performance", "wide-performance", "wide-home", "usage", "wide-usage"):
+                    self.assertEqual(desk["activity"]["tokens"]["week"], 830000)
+                    self.assertEqual(desk["activity"]["reportedModel"], "gpt-6.3-astra")
+                else:
+                    self.assertNotIn("sampledModel", str(data))
+                    self.assertNotIn("reportedModel", str(data))
+                    self.assertNotIn("tokens", str(data))
                 if view in ("process", "performance", "wide-performance"):
                     self.assertNotIn("wallet", desk)
                     self.assertNotIn("banked", desk)

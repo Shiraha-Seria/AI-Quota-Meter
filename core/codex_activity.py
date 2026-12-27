@@ -72,6 +72,82 @@ def _sample(stream, start, end):
     return None
 
 
+# Sampling settings may fall back to the request. Only a service report identifies a route.
+_MODEL = re.compile(r"gpt-[0-9]{1,2}o?(?:\.[0-9]{1,2})?"
+                    r"(?:-(?:astra|sol|codex|spark|mini|pro|nano|chat|latest|max|turbo|preview|[0-9]{2,4})){0,6}")
+_ROUTE = re.compile(
+    rb'(?m)^\{"timestamp":"([0-9T:.+\-Z]{16,42})",(?:"ordinal":\d+,)?'
+    rb'"type":"(token_usage_record|event_msg)","payload":(\{"(?:thread_id":|type":"model_reroute")[^\r\n]{1,4096}\})\}\r?\n'
+)
+_REPORT = re.compile(r"server reported model (\S+) (?:\(matches requested model\)|while requested model was (\S+))")
+
+
+def _gpt(value):
+    if isinstance(value, str) and len(value) <= 48 and _MODEL.fullmatch(value.lower()):
+        return value.lower()
+    return None
+
+
+def _server_route(home, thread, turn, start, until):
+    # Read only a bounded diagnostic marker, using the indexed thread and turn window.
+    path = home / "logs_2.sqlite"
+    if not path.is_file() or path.resolve() != path or path.stat().st_nlink != 1:
+        return None
+    with closing(_connect(path)) as db:
+        marker = "server reported model "
+        row = db.execute("""
+            SELECT substr(feedback_log_body, instr(feedback_log_body, ?), 176)
+            FROM logs WHERE thread_id=? AND ts BETWEEN ? AND ?
+            AND target='codex_core::session' AND level IN ('INFO','WARN')
+            AND instr(feedback_log_body, ?) > 0
+            AND (instr(feedback_log_body, ?) > 0 OR instr(feedback_log_body, ?) > 0)
+            ORDER BY ts DESC, ts_nanos DESC LIMIT 1
+        """, (marker, thread, int(start), int(until), marker, "turn_id=" + turn + " ",
+              "turn_id=" + turn + "}")).fetchone()
+    if row and isinstance(row[0], str):
+        match = _REPORT.fullmatch(row[0].strip())
+        if match:
+            return _gpt(match[1]), _gpt(match[2] or match[1])
+    return None
+
+
+def _models(home, stream, first, stop, thread, turn, start, until):
+    # A bounded tail plus a turn-scoped log query. Never deserialize messages or nested examples.
+    offset = max(first, stop - 131072)
+    stream.seek(offset)
+    chunk = stream.read(stop-offset)
+    if offset > first:
+        chunk = chunk.partition(b"\n")[2]
+    sampled = report = None
+    for match in _ROUTE.finditer(chunk):
+        try:
+            stamp = datetime.fromisoformat(match[1].decode("ascii").replace("Z", "+00:00"))
+            if not stamp.tzinfo or not start-2 <= stamp.timestamp() <= until+2:
+                continue
+            data = json.loads(match[3])
+            if data.get("thread_id", thread) != thread or data.get("turn_id", turn) != turn:
+                continue
+            if match[2] == b"token_usage_record":
+                if data.get("thread_id") == thread and data.get("turn_id") == turn:
+                    sampled = _gpt(data.get("model"))
+            elif data.get("type") == "model_reroute":
+                report = _gpt(data.get("to_model")), _gpt(data.get("from_model"))
+        except (ValueError, TypeError, OSError, OverflowError, RecursionError):
+            continue
+    try:
+        logged = _server_route(home, thread, turn, start, until)
+        if logged:
+            report = logged
+    except (sqlite3.Error, OSError, RuntimeError, TypeError):
+        pass
+    fields = {}
+    if sampled:
+        fields["sampledModel"] = sampled
+    if report and report[0] and (not sampled or report[1] == sampled):
+        fields["reportedModel"] = report[0]
+    return fields
+
+
 def _tool_seconds(db, thread, turn, start, duration, active):
     # Concurrent tool calls share wall time. Do not charge the overlapping intervals twice.
     spans = db.execute("""
@@ -175,6 +251,7 @@ class Activity:
                 return {}
             result = dict(active=active, rounds=total_done, duration=round(duration, 1),
                           tools=_tool_seconds(db, thread, turn, start, duration, active), recent=series[-10:])
+            result.update(_models(self.home, stream, first, stop, thread, turn, start, min(now, start+duration)))
             if not sample:
                 return result
             at, _, inputs, cached, used, limit = sample
