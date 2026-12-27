@@ -82,7 +82,7 @@ def details(sample):
 
 
 def widget_activity(activity, wide):
-    """Send relative weekly points and their scale to extra-large layouts. Omit the daily history."""
+    """Build the weekly line locally. Do not send the daily history to widgets."""
     tokens = (activity or {}).get("tokens")
     if not tokens or "calendar" not in tokens:
         return activity
@@ -103,7 +103,7 @@ def widget_activity(activity, wide):
     return dict(activity, tokens=brief)
 
 
-def widget_view(snapshot, view):
+def widget_view(snapshot, view, *, chart=False):
     """Serialize just the columns visible on this size and tab."""
     jobs, desktop = snapshot["jobs"], snapshot["desktop"]
     active = [it for it in jobs["items"] if it["state"] in
@@ -125,7 +125,15 @@ def widget_view(snapshot, view):
             for k in ("sampledModel", "reportedModel", "tokens"):
                 out["activity"][k] = desktop["activity"].get(k)
     if out.get("activity"):
-        out["activity"] = widget_activity(out["activity"], view.startswith("wide-"))
+        if view == "home" and chart:
+            out["activity"]["tokens"] = desktop["activity"].get("tokens")
+        brief = widget_activity(out["activity"], chart or view.startswith("wide-"))
+        if view == "home":
+            # A compact overview only needs relative heights, never counts or the model route.
+            line = (brief.pop("tokens", None) or {}).get("trend")
+            if line:
+                brief["weekly"] = line
+        out["activity"] = brief
     return dict(snapshot, jobs=dict(short, items=items), desktop=out)
 
 

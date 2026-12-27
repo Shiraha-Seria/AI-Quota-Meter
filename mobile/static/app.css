@@ -143,8 +143,6 @@ footer{color:#8da0bb;gap:4px;padding:13px 4px 2px;flex-wrap:wrap}
 @media(min-width:740px){
  main{max-width:1040px;padding-inline:max(24px,env(safe-area-inset-left))}
  #home,#usage,#setup{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:16px}
- #home .wallet{grid-column:2;grid-row:1/3}
- #home #performance{grid-column:1;grid-row:2}
  #usage .note{grid-column:1/-1}
  .panel{padding:18px}
  .jobhead b{font-size:15px}
@@ -231,12 +229,35 @@ button[aria-pressed=true]{background:#243a4f;box-shadow:inset 0 1px #ffffff0d,0 
   .periods button{min-width:40px;padding:0 6px}
   #point-label{font-size:11px}
 }
+.reset-next{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:9px 11px;margin-top:12px;border-radius:11px;background:#1d3045;font-size:12px;color:var(--sky)}
+.reset-next strong{font-size:13px;color:var(--text)}
+.reset-next span::before{content:"";display:inline-block;width:6px;height:6px;margin:0 7px 2px 0;background:var(--sky);border-radius:50%}
+#range-stats{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:17px;padding-top:13px;border-top:1px solid var(--line)}
+#range-stats b{font-size:clamp(15px,4.8vw,21px);overflow-wrap:anywhere}
+#range-stats span{font-size:12px}
+#account-usage{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-column:1/-1;gap:10px 13px}
+#account-usage:empty{display:none}
+#account-usage .value-row{padding:0;gap:4px;min-width:0}
+#account-usage .value-row:first-child{grid-column:1/-1;align-items:center}
+#account-usage .value-row:not(:first-child){flex-direction:column;padding-top:9px}
+#account-usage .value-row span:first-child{flex:auto}
+#account-usage .value-row:not(:first-child) b{text-align:left}
 @media(min-width:740px){
-  #home .wallet{grid-row:1/4}
+  #home{align-items:stretch}
+  #home .wallet{grid-column:2;grid-row:1/3;display:flex;flex-direction:column;justify-content:space-between}
   #home #token-summary{grid-column:1;grid-row:2}
-  #home #performance{grid-column:1;grid-row:3}
+  #home #performance{grid-column:1/-1;grid-row:3}
   #home .activity{grid-column:1;grid-row:1}
-  #home{grid-template-rows:auto auto 1fr;align-content:start}
+  #home:has(.wallet[hidden]) .activity{grid-column:1/-1}
+  #home:has(#token-summary[hidden]) .activity{grid-row:1/3}
+  #usage,#setup{align-items:stretch}
+  #usage>.panel:not(#trends):not(#account-usage){display:flex;flex-direction:column}
+  #usage>.panel>div[id$="-lines"]{display:flex;flex-direction:column;flex:1;justify-content:space-between}
+  #usage>.panel>div[id$="-lines"] .value-row{flex:1;align-items:center;min-height:38px}
+  #usage>.panel>div[id$="-lines"] .value-row:last-child{padding-bottom:8px}
+  #usage:has(#balance-details[hidden]) .local{grid-column:1/-1}
+  #account-usage{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #job-list>.job:last-child:nth-child(odd){grid-column:1/-1}
   #trends{padding-inline:22px}
   #point-value{font-size:32px}
 }

@@ -89,6 +89,18 @@ class Routes(unittest.TestCase):
                     self.assertNotIn(b'"name"', body)
                 desk = data["desktop"]
                 self.assertNotIn(b'"calendar"', body)
+                self.assertNotIn("weekly", desk.get("activity") or {})
+                chart = json.loads(self.request(headers={**AUTH, "X-Quota-Widget": view, "X-Quota-Trend": "week"}))
+                activity = chart["desktop"].get("activity") or {}
+                self.assertNotIn("calendar", str(activity))
+                if view == "home":
+                    self.assertEqual(len(activity["weekly"]), 20)
+                    self.assertEqual(max(activity["weekly"]), 100)
+                    self.assertFalse({"tokens", "sampledModel", "reportedModel"} & activity.keys())
+                elif view.endswith("process"):
+                    self.assertFalse(activity)
+                else:
+                    self.assertEqual(len(activity["tokens"]["trend"]), 20)
                 trend = ((desk.get("activity") or {}).get("tokens") or {}).get("trend")
                 if view in ("wide-performance", "wide-home", "wide-usage"):
                     self.assertEqual(len(trend), 20)
@@ -113,7 +125,7 @@ def widget_fixture():
     snap = preview()
     private_off = Dashboard(serve.options([])).read()
     return dict(js=serve.assets("https://" + HOST)["/widget.js"][0].decode(), base="https://" + HOST,
-                views={v: widget_view(snap, v) for v in VIEWS},
+                views={v: widget_view(snap, v, chart=not v.endswith("process")) for v in VIEWS},
                 withoutPrivate={v: widget_view(private_off, v) for v in VIEWS})
 
 

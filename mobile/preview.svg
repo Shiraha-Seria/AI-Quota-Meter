@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 650" role="img" aria-labelledby="title desc">
-  <title id="title">AI Quota Meter · 2.3.1 移动端</title>
+  <title id="title">AI Quota Meter · 2.4 移动端</title>
   <desc id="desc">用虚构数据演示订阅剩余额度、任务进度、重置槽以及日、周、累计 Token 折线。示意图并非设备截图。</desc>
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
@@ -29,6 +29,11 @@
     <rect width="354" height="230" rx="26" fill="#0d1928" stroke="#30485f"/>
     <use href="#pulse" x="21" y="17"/>
     <text x="51" y="32" class="title">模型监测</text>
+    <text x="124" y="31" class="muted">2.4</text>
+    <text x="154" y="31" class="muted">20周</text>
+    <path d="M194 16h85M194 36h85" stroke="#253d53"/>
+    <polyline points="194,24 198,23 203,18 207,25 212,22 216,24 221,22 225,25 230,25 234,22 239,24 243,22 248,27 252,21 257,23 261,20 266,24 270,18 275,25 279,16" stroke="#79e5c2" fill="none" stroke-linecap="round" stroke-width="1.8" stroke-linejoin="round"/>
+    <circle cx="279" cy="16" r="2.5" fill="#ecfffa"/>
     <text x="332" y="32" class="muted" text-anchor="end">刚刚</text>
     <text x="22" y="65" class="accent">2 项运行 · 1 项等我处理</text>
     <text x="22" y="92" class="bold">整理学习计划</text>
@@ -46,17 +51,20 @@
     <rect width="592" height="230" rx="26" fill="#0d1928" stroke="#30485f"/>
     <use href="#pulse" x="21" y="17"/>
     <text x="51" y="32" class="title">模型监测</text>
+    <text x="124" y="31" class="muted">2.4</text>
     <text x="569" y="32" class="muted" text-anchor="end">刚刚</text>
     <path d="M284 52V207" stroke="#263c52"/>
-    <text x="22" y="67" class="accent">2 项运行 · 1 项等我处理</text>
-    <text x="22" y="98" class="bold">整理学习计划</text>
-    <text x="22" y="120" class="muted">运行中 · 12 次操作 · 查阅资料</text>
-    <text x="22" y="148" class="muted">GPT 实际路由</text>
-    <text x="256" y="148" class="t" text-anchor="end">gpt-6.3-astra</text>
-    <text x="22" y="176" class="muted">Token 01/08　日 120K　周 830K</text>
-    <path d="M22 216H256 M22 189H256" stroke="#203750"/>
-    <path d="M22 206L34 205L46 195L58 208L70 202L82 207L94 201L106 211L118 211L130 200L142 207L154 203L166 214L178 199L190 205L202 197L214 205L226 190L238 211L250 188" fill="none" stroke="#79e5c2" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
-    <circle cx="250" cy="188" r="3.8" fill="#ecfffa"/>
+    <text x="22" y="64" class="muted">周 Token · 近 20 周</text>
+    <text x="256" y="64" class="muted" text-anchor="end">峰值 830K</text>
+    <path d="M22 75h234M22 112h234" stroke="#253d53"/>
+    <polyline points="22,89 34,88 47,79 59,91 71,85 84,89 96,85 108,92 121,92 133,87 145,90 157,86 170,95 182,84 194,89 207,83 219,89 231,78 244,92 256,75" stroke="#79e5c2" fill="none" stroke-linecap="round" stroke-width="2.4" stroke-linejoin="round"/>
+    <circle cx="256" cy="75" r="3.4" fill="#ecfffa"/>
+    <text x="22" y="136" class="muted">GPT 实际路由</text>
+    <text x="256" y="136" class="t" text-anchor="end">gpt-6.3-astra</text>
+    <text x="22" y="157" class="muted">Token 01/08　日 120K　周 830K</text>
+    <text x="22" y="182" class="accent">2 项运行 · 1 项等我处理</text>
+    <text x="22" y="208" class="title">整理学习计划</text>
+    <text x="256" y="208" text-anchor="end" class="muted">已操作 62 次</text>
     <text x="312" y="67">ChatGPT Pro</text>
     <text x="568" y="67" class="t" text-anchor="end">78.3%</text>
     <path d="M312 76H568 M312 126H568" stroke="#293950" stroke-width="4"/>

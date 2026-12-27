@@ -43,6 +43,7 @@
       <div class="head"><h2>模型与额度</h2><small id="quota-time"></small></div>
       <div class="providers" id="providers"></div>
       <div class="windows" id="windows"></div>
+      <div id="next-reset" class="reset-next" hidden><span id="next-window"></span><strong id="time-left"></strong></div>
       <div class="banked" id="banked"><span>可用重置槽 <small>Banked Reset</small></span><b id="bank-count">未报告</b></div>
       <div class="billing" id="billing"></div>
       <div class="small" id="quota-info"></div>
@@ -94,17 +95,19 @@
         <small id="chart-note"></small>
         <button id="latest-point" class="link">回到最新</button>
       </div>
+      <div id="range-stats" class="stats"></div>
     </section>
-    <section class="panel"><div class="head"><h2>ChatGPT</h2><small id="chat-plan"></small></div><div id="account-usage"></div><div id="chat-lines"></div></section>
+    <section class="panel" id="account-usage" aria-label="账号 Token 与路由"></section>
+    <section class="panel"><div class="head"><h2>ChatGPT</h2><small id="chat-plan"></small></div><div id="chat-lines"></div></section>
     <section class="panel"><div class="head"><h2>Gemini</h2><small id="gem-plan"></small></div><div id="gem-lines"></div></section>
 
-    <section class="panel"><div class="head"><h2>Ollama</h2><small>本机</small></div><div id="local-lines"></div></section>
+    <section class="panel local"><div class="head"><h2>Ollama</h2><small>本机</small></div><div id="local-lines"></div></section>
     <section class="panel" id="balance-details" hidden><div class="head"><h2>余额与费用</h2><small id="wallet-time"></small></div><div id="wallet-lines"></div></section>
     <div class="note">本页只显示电脑已采集的读数。额度来自已配置的命令行工具。重置槽按账户统计。可选余额来自本机导出的数字文件。</div>
   </section>
   <section id="setup" class="stack" hidden>
     <section class="panel setup">
-      <h2>iPhone 与 iPad 小组件 · 2.3.1</h2>
+      <h2>iPhone 与 iPad 小组件 · 2.4</h2>
       <div class="widget-example">
         <div class="head"><b>模型监测</b><small>示例</small></div>
         <strong>整理学习计划</strong>
@@ -122,7 +125,7 @@
       <p role="status" id="copy-state"></p>
       <textarea id="source" readonly hidden aria-label="小组件脚本"></textarea>
       <p>手机参数填「轮播」，组件每次成功刷新依次显示概览、任务、用量、性能。想手动上下滑动，可把几个同尺寸组件叠放，分别设置参数。</p>
-      <p>可添加多个组件。参数留空为概览，也可填「任务」「用量」「性能」分别查看。iPad 超大号概览显示近 20 周 Token 折线。脚本含私网地址，请勿公开分享。</p>
+      <p>可添加多个组件。参数留空为概览，也可填「任务」「用量」「性能」分别查看。概览、用量和性能页均支持近 20 周 Token 折线。脚本标题显示 2.4。脚本含私网地址，请勿公开分享。</p>
     </section>
     <section class="panel setup">
       <h2>主屏幕与同步</h2>
@@ -132,7 +135,7 @@
       <p>主屏幕会显示额度。已选择共享的任务名、金额也会显示。只读显示数据，不传对话正文、命令、工作路径或登录凭据。私网仅允许同一 Tailscale 账号访问。</p>
     </section>
   </section>
-  <footer><span id="scope">只读监测 · 2.3.1</span><span id="interval">前台同步</span></footer>
+  <footer><span id="scope">只读监测 · 2.4</span><span id="interval">前台同步</span></footer>
 </main>
 </body>
 </html>

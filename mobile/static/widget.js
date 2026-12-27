@@ -1,8 +1,10 @@
-// 模型监测 · 自适应刷新 2.3.1 · MIT 公开版 · iPhone / iPad · 参数留空，或填 任务、用量、性能、轮播。
+// 模型监测 · 自适应刷新 2.4 · MIT 公开版 · iPhone / iPad · 参数留空，或填 任务、用量、性能、轮播。
 // 脚本包含本人的私网地址。只读同一台电脑，不存储任务、余额或登录凭据。
 const base = "__ORIGIN__";
 const meter=new ListWidget();
-const family=config.widgetFamily||"medium";
+const padPreview=!config.runsInWidget&&typeof Device!=="undefined"&&Device.isPad?.()&&
+  typeof meter.presentExtraLarge==="function"&&parseInt(Device.systemVersion?.()||"15",10)>=15;
+const family=padPreview?"extraLarge":config.widgetFamily||"medium";
 const mini=family==="small";
 const wide=family==="extraLarge"||family==="extraLargePortrait";
 const tall=wide||family==="large";
@@ -70,12 +72,17 @@ function pair(box,left,right,color=ink,size=12,route){
 const top=meter.addStack();
 icon(top,"icon",mini?14:18);
 const caption=text(top,rolling?["概览","任务","用量","性能"][page]+" "+(page+1)+"/4":label,mini?12:14,ink,true);
+top.addSpacer(5);
+text(top,"2.4",mini?8:9,sub);
 top.addSpacer();
+const topPlot=!mini&&!tall&&key!=="process"?top.addStack():null;
+if(topPlot)top.addSpacer();
 let state;
 try{
   if(!/^https:\/\/[a-z0-9.-]+\.ts\.net:8443$/i.test(base))throw Error();
   const query=new Request(base+"/api/status");
-  query.headers={"X-Quota-View":"1","X-Quota-Widget":wide?"wide-"+key:key,"X-Quota-Widget-Version":"2.3.1","X-Quota-Launch":config.runsInWidget?"widget":"preview","Cache-Control":"no-cache"};
+  query.headers={"X-Quota-View":"1","X-Quota-Widget":wide?"wide-"+key:key,"X-Quota-Widget-Version":"2.4","X-Quota-Launch":config.runsInWidget?"widget":"preview","Cache-Control":"no-cache"};
+  if(!wide&&key!=="process")query.headers["X-Quota-Trend"]="week";
   query.timeoutInterval=7;
   query.onRedirect=()=>null;
   const result=await query.loadJSON();
@@ -118,7 +125,7 @@ if(!state){
   text(meter,"点开重新连接",12,mint);
 }else{
   const {desktop:d,jobs,now}=state,c=jobs.counts;
-  if(state.demo&&!rolling)caption.text="演示 · "+label;
+  if(state.demo&&!rolling)caption.text=!tall?"演示 · "+({home:"概览",usage:"用量",process:"任务",performance:"性能"})[key]:"演示 · "+label;
   const active=jobs.items.filter(j=>["waiting_input","running","starting","pause_requested","queued","uncertain"].includes(j.state));
   const running=(c.running||0)+(c.starting||0),waiting=c.waiting_input||0;
   const signals=jobs.unavailable?"进度不可用":running+" 项运行"+(waiting?" · "+waiting+" 项等我处理":jobs.missing.length?" · 部分未连接":c.uncertain?" · "+c.uncertain+" 项待确认":" · "+(c.queued||0)+" 项排队");
@@ -161,63 +168,90 @@ if(!state){
       }
     }
   }
-  // These small images use the existing snapshot. Unsupported hosts keep the text.
-  function graphic(box,height,route,draw){
-    if(!wide||typeof DrawContext==="undefined"||typeof Rect==="undefined")return;
-    const width=244;
-    const ctx=new DrawContext();
-    ctx.size=new Size(width,height);
-    ctx.respectScreenScale=true;
-    ctx.opaque=false;
-    const fill=(x,y,w,h,color)=>{
-      if(w<=0||h<=0)return;
-      ctx.setFillColor(new Color(color));
-      ctx.fillRect(new Rect(x,y,w,h));
-    };
-    draw(fill,width,ctx);
-    const image=box.addImage(ctx.getImage());
+  // Build one local image from the same response. Never let graphics hide the text.
+  function graphic(box,width,height,route,draw){
+    if(typeof DrawContext==="undefined"||typeof Rect==="undefined")return false;
+    let picture;
+    try{
+      const ctx=new DrawContext();
+      ctx.size=new Size(width,height);
+      ctx.respectScreenScale=true;
+      ctx.opaque=false;
+      const fill=(x,y,w,h,color)=>{
+        if(w<=0||h<=0)return;
+        ctx.setFillColor(new Color(color));
+        ctx.fillRect(new Rect(x,y,w,h));
+      };
+      draw(fill,ctx);
+      picture=ctx.getImage();
+    }catch{return false;}
+    if(!picture)return false;
+    const image=box.addImage(picture);
+    image.resizable=true;
     image.imageSize=new Size(width,height);
-    image.url=link(route);
+    image.applyFittingContentMode?.();
+    if(!mini)image.url=link(route);
+    return true;
   }
   function weeklyLine(box){
-    const t=a?.tokens;
-    const points=t?.trend;
-    if(!wide||d?.paused||!Array.isArray(points)||!points.length||typeof DrawContext==="undefined")return;
-    const peak=t.peak;
-    const unit=peak>=1e9?"B":peak>=1e6?"M":peak>=1000?"K":"";
-    const scale={B:1e9,M:1e6,K:1000}[unit]||1;
-    box.addSpacer(7);
-    pair(box,"周 Token · 近 20 周",has(peak)?"峰值 "+Number((peak/scale).toFixed(2))+unit:"",blue,11,"usage");
-    box.addSpacer(4);
-    graphic(box,55,"usage",(fill,width,ctx)=>{
-      for(const y of [5,27,49])fill(3,y,width-6,1,"#253850");
-      const line=new Path();
+    const points=a?.weekly||a?.tokens?.trend;
+    const slim=mini||!tall;
+    if(!Array.isArray(points)||!points.some(has)||d?.paused){
+      if(d&&!d.paused&&a)text(box,slim?"趋势待更新":"周 Token · 等待账号数据",10,sub);
+      return;
+    }
+    const width=wide?252:mini?86:tall?153:82;
+    const height=wide?57:mini?16:tall?30:20;
+    let row=box;
+    if(wide){
+      const peak=a.tokens?.peak;
+      const unit=peak>=1e9?"B":peak>=1e6?"M":peak>=1000?"K":"";
+      const scale={B:1e9,M:1e6,K:1000}[unit]||1;
+      pair(box,"周 Token · 近 20 周",has(peak)?"峰值 "+Number((peak/scale).toFixed(2))+unit:"",blue,11,"usage");
+      box.addSpacer(3);
+    }else{
+      row=box.addStack();
+      row.centerAlignContent();
+      text(row,mini?"20周":slim?"Token 20周":"Token · 近 20 周",slim?9:12,blue);
+      row.addSpacer(slim?4:8);
+      if(!slim)row.addSpacer();
+    }
+    const ok=graphic(row,width,height,"usage",(fill,ctx)=>{
+      const edge=slim?2:4;
+      const span=height-2*edge;
+      for(const y of [edge,Math.floor(height/2),height-edge])fill(2,y,width-4,1,"#2a4058");
+      const path=new Path(),dots=[];
       let connected=false;
-      const dots=[];
-      points.forEach((v,i)=>{
-        if(!has(v)){connected=false;return;}
-        const x=4+(20-points.length+i)*(width-8)/19;
-        const y=49-44*v/100;
-        const p=new Point(x,y);
-        if(connected)line.addLine(p);else line.move(p);
+      points.forEach((value,i)=>{
+        if(!has(value)){connected=false;return;}
+        const x=edge+(20-points.length+i)*(width-2*edge)/19;
+        const y=height-edge-span*value/100;
+        const point=new Point(x,y);
+        if(connected)path.addLine(point);else path.move(point);
         connected=true;
         dots.push([x,y]);
       });
-      ctx.addPath(line);
+      ctx.addPath(path);
       ctx.setStrokeColor(new Color(mint));
-      ctx.setLineWidth(1.8);
+      ctx.setLineWidth(slim?1.3:2);
       ctx.strokePath();
-      for(let i=0;i<dots.length;i++){
-        const [x,y]=dots[i], end=i===dots.length-1, r=end?3.4:1.8;
+      dots.forEach(([x,y],i)=>{
+        const end=i===dots.length-1, r=slim?(end?1.9:.7):(end?3.4:1.7);
         ctx.setFillColor(new Color(end?ink:mint));
         ctx.fillEllipse(new Rect(x-r,y-r,2*r,2*r));
-      }
+      });
     });
+    if(!ok){
+      const bars=points.map(v=>has(v)?"▁▂▃▄▅▆▇█"[Math.round(v*7/100)]:"·").join("");
+      text(row,slim?bars.slice(-9):bars,slim?8:11,mint);
+    }
+    if(!slim)box.addSpacer(6);
   }
   function remainingBar(box,item,color){
     if(!wide||!has(item?.left)||!remaining(item).endsWith("%"))return;
     box.addSpacer(3);
-    graphic(box,5,"home",(fill,width)=>{
+    const width=252;
+    graphic(box,width,5,"home",fill=>{
       fill(0,0,width,5,"#27394e");
       fill(0,0,Math.round(width*Math.max(0,Math.min(100,item.left))/100),5,item.left<=15?amber:color);
     });
@@ -283,7 +317,7 @@ if(!state){
     text(box,n(a.rate," tok/s"),mini?16:tall?24:19,mint,true);
     tokenLines(box,tall);
     if(mini){
-      pair(box,"缓存 / 上下文",n(a.cache,"%")+" / "+n(a.context,"%"),pink,10);
+      pair(box,"缓存/上下文",n(a.cache,"%")+"/"+n(a.context,"%"),pink,10);
       return;
     }
     pair(box,"缓存 / 上下文",n(a.cache,"%")+" / "+n(a.context,"%"),pink,12);
@@ -299,8 +333,9 @@ if(!state){
       pair(box,"近期平均用时",durations.length?(durations.reduce((t,v)=>t+v,0)/durations.length).toFixed(1)+"s":"—");
     }
   }
-  meter.addSpacer();
   const mode=!d?"process":key;
+  if(!wide&&mode!=="process")weeklyLine(topPlot||meter);
+  meter.addSpacer();
   if(!d)text(meter,"额度待更新",11,amber,true);
   if(wide){
     const cols=meter.addStack();
@@ -309,15 +344,16 @@ if(!state){
     cols.addSpacer(22);
     const right=cols.addStack();right.layoutVertically();
     if(mode==="usage"){
+      weeklyLine(left);
       amounts(left,true);tokenLines(left);
       quota(right,true);banked(right);right.addSpacer(7);tasks(right,2,true);
-      weeklyLine(left);
     }
-    else if(mode==="performance"){perf(left);tasks(right,3,true);weeklyLine(right);}
+    else if(mode==="performance"){perf(left);weeklyLine(right);tasks(right,3,true);}
     else if(mode==="process"){tasks(left,5,true);quota(right,true);banked(right);right.addSpacer(5);amounts(right,false);}
     else{
-      tasks(left,3,true);
-      left.addSpacer(5);tokenLines(left);weeklyLine(left);
+      weeklyLine(left);
+      tokenLines(left);left.addSpacer(6);
+      tasks(left,2,true);
       right.addSpacer(3);pair(right,"Codex",n(a?.rate," tok/s"),mint,13,"performance");
       pair(right,"缓存 / 上下文",n(a?.cache,"%")+" / "+n(a?.context,"%"),blue);right.addSpacer(6);
       quota(right,true);banked(right);right.addSpacer(6);amounts(right,false);
@@ -350,5 +386,6 @@ if(!state){
 }
 Script.setWidget(meter);
 if(advance&&state?.desktop){try{advance();}catch{}}
-if(!config.runsInWidget)await meter.presentMedium();
+if(padPreview)await meter.presentExtraLarge();
+else if(!config.runsInWidget)await meter.presentMedium();
 Script.complete();

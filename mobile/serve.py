@@ -132,7 +132,7 @@ def handler(host, login, read):
             try:
                 snap = read()
                 if views:
-                    snap = widget_view(snap, views[0])
+                    snap = widget_view(snap, views[0], chart=self.headers.get("X-Quota-Trend") == "week")
                 data = json.dumps(snap, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
             except (OSError, ValueError, TypeError, KeyError, OverflowError):
                 return self.reply(503)

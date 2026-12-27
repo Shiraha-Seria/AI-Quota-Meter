@@ -152,9 +152,32 @@ function showJobs() {
   id("job-count").textContent=(online?"":"上次同步 · ")+"显示 "+selected.length+" 项 · 进度采样 "+clock(model.jobs.at)+(truncated?" · 优先显示最近 30 项":"");
   updateTimers();
 }
+function resetCountdown(now){
+  const desk=model?.desktop, card=id("next-reset");
+  card.hidden=true;
+  if(!desk||desk.paused||!online||compact||view!=="home")return;
+  let soon;
+  for(const [key,name] of [["chatgpt","ChatGPT"],["gemini","Gemini"]]){
+    const row=desk.providers[key];
+    if(!row||row.stale||!row.measured||now-row.measured>=900)continue;
+    for(const [period,caption] of [["five","5 小时"],["week","周"]]){
+      const w=row.windows[period];
+      if(!w.stale&&number(w.reset)&&w.reset>now&&(!soon||w.reset<soon.at))
+        soon={at:w.reset,label:name+" · "+caption+"额度"};
+    }
+  }
+  if(!soon)return;
+  const mins=Math.ceil((soon.at-now)/60);
+  const hours=Math.floor(mins/60);
+  const left=hours>=24?Math.floor(hours/24)+" 天 "+hours%24+" 小时":hours?hours+" 小时 "+mins%60+" 分":mins+" 分钟";
+  id("next-window").textContent=soon.label;
+  id("time-left").textContent=left+"后重置";
+  card.hidden=false;
+}
 function updateTimers() {
   if(!model) return;
   const now=currentTime();
+  if(!id("next-reset").hidden)resetCountdown(now);
   nodes("time[data-since]").forEach(el=>el.textContent=elapsed(now-Number(el.dataset.since)));
 }
 function price(n,unit="¥") {
@@ -232,6 +255,14 @@ function drawChart(){
   const daily=chartMode==="day", duration=ranges[chartMode];
   startPoint=Math.max(0,latest+1-duration*(1+Math.floor((latest-cursor)/duration)));
   endPoint=latest-duration*Math.floor((latest-cursor)/duration);
+  const slice=calendar.days.slice(daily?startPoint:startPoint*7,daily?endPoint+1:Math.min(calendar.last+1,(endPoint+1)*7));
+  const known=slice.filter(number);
+  const total=known.reduce((a,b)=>a+b,0);
+  const safe=known.length>0&&Number.isSafeInteger(total);
+  id("range-stats").replaceChildren(
+    stat("区间合计",safe?compactCount(total):"—","mint"),
+    stat("日均 · "+known.length+" 天",safe?compactCount(Math.round(total/known.length)):"—","sky"),
+    stat("单日峰值",known.length?compactCount(Math.max(...known)):"—","lilac"));
   const values=points.slice(startPoint,endPoint+1);
   const max=Math.max(4,...values.filter(number));
   const unit=10**Math.floor(Math.log10(max));
@@ -263,7 +294,7 @@ function drawChart(){
   shape(focus,"circle",{cx:left,r:5,fill:color,stroke:"#f5fdff","stroke-width":2,class:"dot","data-base":bottom,"data-scale":scale});
   plot.replaceChildren(svg);
   const from=dayDate(startPoint*(daily?1:7)), until=dayDate(daily?endPoint:Math.min(endPoint*7+6,calendar.last));
-  id("chart-note").textContent=md(from)+" – "+md(until)+(values.some(n=>!number(n))?" · 缺报留空":"");
+  id("chart-note").textContent=md(from)+" – "+md(until)+(known.length<slice.length?" · 缺报留空":"");
   const locate=e=>{
     const r=svg.getBoundingClientRect(), rel=e.clientX-r.left-left;
     if(rel< -10||rel>right-left+10||e.clientY-r.top>bottom+8)return;
@@ -293,7 +324,7 @@ function trends(t){
   id("open-chart").hidden=!valid;
   if(!valid){
     calendar=null;chartStamp="";points=[];plotWidth=0;
-    for(const k of ["spark","plot","point-value","point-label","chart-note"])id(k).replaceChildren();
+    for(const k of ["spark","plot","point-value","point-label","chart-note","range-stats"])id(k).replaceChildren();
     return;
   }
   const key=JSON.stringify(c);
@@ -462,6 +493,7 @@ function showQuota() {
     valueNode.classList.toggle("word",/[^\d.%]/.test(big));
     box.querySelector("small").textContent=sub;
   }
+  resetCountdown(currentTime());
   const win = id("windows");
   win.replaceChildren(elem("span","重置时间","small"),elem("small","本周剩余"),elem("small","5 小时剩余"));
   for(const [source,style] of [["gemini","lilac"],["chatgpt","mint"]]) {
