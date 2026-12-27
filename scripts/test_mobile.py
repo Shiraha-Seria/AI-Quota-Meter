@@ -88,6 +88,13 @@ class Routes(unittest.TestCase):
                 if not count:
                     self.assertNotIn(b'"name"', body)
                 desk = data["desktop"]
+                self.assertNotIn(b'"calendar"', body)
+                trend = ((desk.get("activity") or {}).get("tokens") or {}).get("trend")
+                if view in ("wide-performance", "wide-home", "wide-usage"):
+                    self.assertEqual(len(trend), 20)
+                    self.assertEqual(max(trend), 100)
+                else:
+                    self.assertIsNone(trend)
                 if view in ("performance", "wide-performance", "wide-home", "usage", "wide-usage"):
                     self.assertEqual(desk["activity"]["tokens"]["week"], 830000)
                     self.assertEqual(desk["activity"]["reportedModel"], "gpt-6.3-astra")
@@ -183,9 +190,37 @@ class Sample(unittest.TestCase):
                            (now * 1000, now * 1000))
                 db.commit()
             self.assertNotIn("示例任务", str(collect(root)))
+            with closing(sqlite3.connect(root / "thread_history_1.sqlite")) as hist:
+                hist.execute("UPDATE thread_turns SET completed_at=?", (now,))
+                hist.commit()
+                self.assertEqual(collect(root)["counts"], {"ended": 1})
+                hist.execute("UPDATE thread_turns SET status='completed'")
+                hist.commit()
+                self.assertEqual(collect(root)["counts"], {"completed": 1})
+                hist.execute("INSERT INTO thread_turns VALUES('private-id','y','inProgress',?,NULL,2)", (now,))
+                hist.commit()
+                fresh = collect(root)
+                self.assertEqual(fresh["counts"], {"running": 1})
+                self.assertEqual(fresh["items"][0]["steps"], 0)
+                hist.execute("DELETE FROM thread_turns WHERE turn_id='y'")
+                hist.execute("UPDATE thread_turns SET status='inProgress',completed_at=NULL")
+                hist.commit()
             named = collect(root, names=True)
             self.assertEqual(named["items"][0]["name"], "示例任务")
             self.assertEqual(named["items"][0]["steps"], 1)
+            with closing(sqlite3.connect(root / "state_5.sqlite")) as db:
+                db.execute("UPDATE threads SET thread_source='agent_created_thread'")
+                db.commit()
+                self.assertEqual(collect(root, names=True)["items"][0]["name"], "示例任务")
+                self.assertNotIn("示例任务", str(collect(root)))
+                for field in ("attached_thread_parent_id", "agent_path"):
+                    db.execute(f"UPDATE threads SET {field}='child'")
+                    db.commit()
+                    self.assertEqual(collect(root, names=True)["items"], [])
+                    db.execute(f"UPDATE threads SET {field}=NULL")
+                db.execute("UPDATE threads SET thread_source='automation'")
+                db.commit()
+                self.assertEqual(collect(root, names=True)["items"], [])
             self.assertNotIn("private-", str(named))
             self.assertNotIn("dummy", display_name("token=dummy", "hidden"))
 

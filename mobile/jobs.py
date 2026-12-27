@@ -20,7 +20,7 @@ PHASES = {**TOOL_TYPES, "userMessage": "start", "agentMessage": "message",
 HUB_PHASES = {"checkpoint": "checkpoint", "command_started": "command",
               "thread_ready": "start", "worker_started": "start", "item_completed": "step",
               "question": "waiting_input", "pause_requested": "pause_requested"}
-ENDED = {"completed", "failed", "interrupted", "cancelled", "canceled"}
+ENDED = {"completed", "ended", "failed", "interrupted", "cancelled", "canceled"}
 
 
 def connect(path):
@@ -111,7 +111,7 @@ def desktop_turns(folder, now, linked, names):
         label = "name" if names else "NULL"
         threads = db.execute(f"""
             SELECT id,{label} FROM desktop.threads
-            WHERE archived=0 AND thread_source='user' AND originator='Codex Desktop'
+            WHERE archived=0 AND thread_source IN ('user','agent_created_thread') AND originator='Codex Desktop'
               AND source='vscode' AND agent_path IS NULL AND attached_thread_parent_id IS NULL
               AND updated_at_ms>=?
             ORDER BY updated_at_ms DESC LIMIT 80
@@ -126,6 +126,9 @@ def desktop_turns(folder, now, linked, names):
             if not row:
                 continue
             turn, state, start, end = row
+            # A recorded finish wins over a lagging status. It does not establish success.
+            if state == "inProgress" and end and start <= end <= now + 5:
+                state = "ended"
             if state not in ENDED and state != "inProgress":
                 continue
             if state in ENDED and (not end or now - end > 3600):
@@ -174,7 +177,7 @@ def collect(codex_home=None, hub_db=None, *, names=False):
         except errors:
             missing.append("codex")
     priority = ["waiting_input", "running", "starting", "pause_requested", "queued", "uncertain",
-                "failed", "interrupted", "completed", "cancelled", "canceled", "paused"]
+                "failed", "interrupted", "completed", "ended", "cancelled", "canceled", "paused"]
     items.sort(key=lambda x: (priority.index(x["state"]), -(x["last"] or 0)))
     return dict(at=now, enabled=bool(codex_home or hub_db), missing=missing,
                 counts=dict(Counter(x["state"] for x in items)), items=items[:30],

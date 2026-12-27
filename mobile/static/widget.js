@@ -1,4 +1,4 @@
-// 模型监测 · 自适应刷新 2.2 · MIT 公开版 · iPhone / iPad · 参数留空，或填 任务、用量、性能。
+// 模型监测 · 自适应刷新 2.3.1 · MIT 公开版 · iPhone / iPad · 参数留空，或填 任务、用量、性能、轮播。
 // 脚本包含本人的私网地址。只读同一台电脑，不存储任务、余额或登录凭据。
 const base = "__ORIGIN__";
 const meter=new ListWidget();
@@ -7,7 +7,22 @@ const mini=family==="small";
 const wide=family==="extraLarge"||family==="extraLargePortrait";
 const tall=wide||family==="large";
 const param=String(args.widgetParameter||"").trim();
-const key=param==="任务"?"process":param==="用量"?"usage":param==="性能"?"performance":"home";
+const pages=["home","process","usage","performance"];
+const rolling=param==="轮播";
+let page=0,advance;
+if(rolling&&config.runsInWidget){
+  // The local cache holds a single page number, never the snapshot or server address.
+  try{
+    const fm=FileManager.local();
+    const path=fm.joinPath(fm.cacheDirectory(),"ai-quota-meter-rotation-"+family+".txt");
+    const value=fm.fileExists(path)?fm.readString(path):"0";
+    if(/^[0-3]$/.test(value)){
+      page=Number(value);
+      advance=()=>fm.writeString(path,String((page+1)%pages.length));
+    }
+  }catch{page=Math.floor(Date.now()/420000)%pages.length;}
+}
+const key=rolling?pages[page]:param==="任务"?"process":param==="用量"?"usage":param==="性能"?"performance":"home";
 const link=route=>base+"/"+(route==="home"?"":"#"+route);
 const label=mini?({home:"概览",process:"任务",usage:"用量",performance:"性能"})[key]:
   ({home:"模型监测",process:"执行进度",usage:"用量与余额",performance:"Codex 性能"})[key];
@@ -54,13 +69,13 @@ function pair(box,left,right,color=ink,size=12,route){
 }
 const top=meter.addStack();
 icon(top,"icon",mini?14:18);
-const caption=text(top,label,mini?12:14,ink,true);
+const caption=text(top,rolling?["概览","任务","用量","性能"][page]+" "+(page+1)+"/4":label,mini?12:14,ink,true);
 top.addSpacer();
 let state;
 try{
   if(!/^https:\/\/[a-z0-9.-]+\.ts\.net:8443$/i.test(base))throw Error();
   const query=new Request(base+"/api/status");
-  query.headers={"X-Quota-View":"1","X-Quota-Widget":wide?"wide-"+key:key,"X-Quota-Widget-Version":"2.2","X-Quota-Launch":config.runsInWidget?"widget":"preview","Cache-Control":"no-cache"};
+  query.headers={"X-Quota-View":"1","X-Quota-Widget":wide?"wide-"+key:key,"X-Quota-Widget-Version":"2.3.1","X-Quota-Launch":config.runsInWidget?"widget":"preview","Cache-Control":"no-cache"};
   query.timeoutInterval=7;
   query.onRedirect=()=>null;
   const result=await query.loadJSON();
@@ -103,7 +118,7 @@ if(!state){
   text(meter,"点开重新连接",12,mint);
 }else{
   const {desktop:d,jobs,now}=state,c=jobs.counts;
-  if(state.demo)caption.text="演示 · "+label;
+  if(state.demo&&!rolling)caption.text="演示 · "+label;
   const active=jobs.items.filter(j=>["waiting_input","running","starting","pause_requested","queued","uncertain"].includes(j.state));
   const running=(c.running||0)+(c.starting||0),waiting=c.waiting_input||0;
   const signals=jobs.unavailable?"进度不可用":running+" 项运行"+(waiting?" · "+waiting+" 项等我处理":jobs.missing.length?" · 部分未连接":c.uncertain?" · "+c.uncertain+" 项待确认":" · "+(c.queued||0)+" 项排队");
@@ -112,7 +127,7 @@ if(!state){
   date.font=Font.systemFont(10);
   date.textColor=new Color(sub);
   date.lineLimit=1;
-  const names={running:"运行中",starting:"启动中",waiting_input:"等我处理",pause_requested:"暂停中",queued:"排队中",uncertain:"待确认",failed:"失败",completed:"已完成",paused:"已暂停",interrupted:"中断",cancelled:"取消",canceled:"取消"};
+  const names={running:"运行中",starting:"启动中",waiting_input:"等我处理",pause_requested:"暂停中",queued:"排队中",uncertain:"待确认",failed:"失败",completed:"已完成",ended:"已结束",paused:"已暂停",interrupted:"中断",cancelled:"取消",canceled:"取消"};
   const p=d?.providers,a=d?.activity,w=d?.wallet;
   const priceApi=money(w?.api_usd,"$"),priceDS=money(w?.deepseek_cny,"¥");
   const local=p?.ollama;
@@ -130,7 +145,7 @@ if(!state){
   const phase=job=>({edit:"编辑文件",command:"执行命令",tool:"工具调用",checkpoint:"保存进度",search:"查阅资料",parallel:"并行处理",step:"已完成操作"})[job.phase]||"处理中";
   function tasks(box,limit,full){
     if(!jobs.enabled){text(box,"任务共享未开启",mini?11:13,sub);return;}
-    const recent=active.length?active:jobs.items;
+    const recent=active;
     const brief=jobs.unavailable?signals:running+" 运行 · "+(waiting?waiting+" 等我处理":jobs.missing.length?"来源不全":(c.queued||0)+" 排队");
     text(box,mini?brief:signals,mini?11:15,waiting?amber:mint,true);
     if(!recent.length){box.addSpacer(4);text(box,jobs.missing.length?"进度暂不可用":"暂无进行中任务",13,sub);return;}
@@ -146,10 +161,73 @@ if(!state){
       }
     }
   }
+  // These small images use the existing snapshot. Unsupported hosts keep the text.
+  function graphic(box,height,route,draw){
+    if(!wide||typeof DrawContext==="undefined"||typeof Rect==="undefined")return;
+    const width=244;
+    const ctx=new DrawContext();
+    ctx.size=new Size(width,height);
+    ctx.respectScreenScale=true;
+    ctx.opaque=false;
+    const fill=(x,y,w,h,color)=>{
+      if(w<=0||h<=0)return;
+      ctx.setFillColor(new Color(color));
+      ctx.fillRect(new Rect(x,y,w,h));
+    };
+    draw(fill,width,ctx);
+    const image=box.addImage(ctx.getImage());
+    image.imageSize=new Size(width,height);
+    image.url=link(route);
+  }
+  function weeklyLine(box){
+    const t=a?.tokens;
+    const points=t?.trend;
+    if(!wide||d?.paused||!Array.isArray(points)||!points.length||typeof DrawContext==="undefined")return;
+    const peak=t.peak;
+    const unit=peak>=1e9?"B":peak>=1e6?"M":peak>=1000?"K":"";
+    const scale={B:1e9,M:1e6,K:1000}[unit]||1;
+    box.addSpacer(7);
+    pair(box,"周 Token · 近 20 周",has(peak)?"峰值 "+Number((peak/scale).toFixed(2))+unit:"",blue,11,"usage");
+    box.addSpacer(4);
+    graphic(box,55,"usage",(fill,width,ctx)=>{
+      for(const y of [5,27,49])fill(3,y,width-6,1,"#253850");
+      const line=new Path();
+      let connected=false;
+      const dots=[];
+      points.forEach((v,i)=>{
+        if(!has(v)){connected=false;return;}
+        const x=4+(20-points.length+i)*(width-8)/19;
+        const y=49-44*v/100;
+        const p=new Point(x,y);
+        if(connected)line.addLine(p);else line.move(p);
+        connected=true;
+        dots.push([x,y]);
+      });
+      ctx.addPath(line);
+      ctx.setStrokeColor(new Color(mint));
+      ctx.setLineWidth(1.8);
+      ctx.strokePath();
+      for(let i=0;i<dots.length;i++){
+        const [x,y]=dots[i], end=i===dots.length-1, r=end?3.4:1.8;
+        ctx.setFillColor(new Color(end?ink:mint));
+        ctx.fillEllipse(new Rect(x-r,y-r,2*r,2*r));
+      }
+    });
+  }
+  function remainingBar(box,item,color){
+    if(!wide||!has(item?.left)||!remaining(item).endsWith("%"))return;
+    box.addSpacer(3);
+    graphic(box,5,"home",(fill,width)=>{
+      fill(0,0,width,5,"#27394e");
+      fill(0,0,Math.round(width*Math.max(0,Math.min(100,item.left))/100),5,item.left<=15?amber:color);
+    });
+    box.addSpacer(3);
+  }
   function quota(box,details){
     for(const [k,name,color] of [["chatgpt","ChatGPT",mint],["gemini","Gemini",pink]]){
       const item=p?.[k];
       pair(box,name+(!mini&&item?.plan?"  "+item.plan:""),remaining(item),color,mini?11:13,"home");
+      remainingBar(box,item,color);
       if(details&&item){
         const w=item.windows;
         for(const [period,caption] of [["week","周"],["five","5h"]]){
@@ -226,17 +304,22 @@ if(!state){
   if(!d)text(meter,"额度待更新",11,amber,true);
   if(wide){
     const cols=meter.addStack();
+    cols.topAlignContent?.();
     const left=cols.addStack();left.layoutVertically();
     cols.addSpacer(22);
     const right=cols.addStack();right.layoutVertically();
-    if(mode==="usage"){amounts(left,true);tokenLines(left);quota(right,true);banked(right);right.addSpacer(7);tasks(right,2,true);}
-    else if(mode==="performance"){perf(left);tasks(right,4,true);}
+    if(mode==="usage"){
+      amounts(left,true);tokenLines(left);
+      quota(right,true);banked(right);right.addSpacer(7);tasks(right,2,true);
+      weeklyLine(left);
+    }
+    else if(mode==="performance"){perf(left);tasks(right,3,true);weeklyLine(right);}
     else if(mode==="process"){tasks(left,5,true);quota(right,true);banked(right);right.addSpacer(5);amounts(right,false);}
     else{
-      tasks(left,4,true);
-      tokenLines(left);
-      left.addSpacer(8);pair(left,"Codex",n(a?.rate," tok/s"),mint,13,"performance");
-      pair(left,"缓存 / 上下文",n(a?.cache,"%")+" / "+n(a?.context,"%"),blue);
+      tasks(left,3,true);
+      left.addSpacer(5);tokenLines(left);weeklyLine(left);
+      right.addSpacer(3);pair(right,"Codex",n(a?.rate," tok/s"),mint,13,"performance");
+      pair(right,"缓存 / 上下文",n(a?.cache,"%")+" / "+n(a?.context,"%"),blue);right.addSpacer(6);
       quota(right,true);banked(right);right.addSpacer(6);amounts(right,false);
       if(has(w?.today_cny)||has(w?.month_cny))pair(right,"今日 / 月",money(w.today_cny,"¥")+" / "+money(w.month_cny,"¥"));
     }
@@ -266,5 +349,6 @@ if(!state){
   meter.addSpacer();
 }
 Script.setWidget(meter);
+if(advance&&state?.desktop){try{advance();}catch{}}
 if(!config.runsInWidget)await meter.presentMedium();
 Script.complete();

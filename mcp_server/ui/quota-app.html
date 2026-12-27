@@ -462,6 +462,29 @@
       '<path d="'+path+'" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/>'+ dots +'</svg>';
   }
 
+  function tokenChart(t) {
+    const c=t?.calendar;
+    if (!Array.isArray(c?.days) || c.days.length!==364) return '';
+    const base=Date.parse(c.first+'T00:00:00Z');
+    if (!Number.isFinite(base)) return '';
+    let last=c.days.length-1;
+    while(last>=0&&!isNum(c.days[last]))last--;
+    if(last<0)return '';
+    const start=Math.max(0,last-27), data=c.days.slice(start,last+1), peak=Math.max(1,...data.filter(isNum));
+    let path='',move=true;
+    const dots=data.map((value,i)=>{
+      if(!isNum(value)){move=true;return '';}
+      const day=new Date(base+(start+i)*86400000).toISOString().slice(0,10);
+      const x=4+(28-data.length+i)*292/27,y=43-38*value/peak;
+      path+=(move?'M':'L')+x+' '+y;
+      move=false;
+      return '<circle cx="'+x+'" cy="'+y+'" r="2.1" fill="currentColor"><title>'+day+' · '+value.toLocaleString('zh-CN')+' Token</title></circle>';
+    }).join('');
+    return '<div class="legend"><span>近 28 日 · Token</span><span>峰值 '+Math.max(...data.filter(isNum)).toLocaleString('zh-CN')+'</span></div>'+
+      '<svg class="spark" viewBox="0 0 300 48" preserveAspectRatio="none" role="img" aria-label="近 28 日 Token 用量折线图">'+
+      '<path d="M4 43H296" stroke="var(--border-primary)"/><path d="'+path+'" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke" fill="none"/>'+dots+'</svg>';
+  }
+
   function renderActivity() {
     const host = document.getElementById('activity');
     if (!host) return;
@@ -486,6 +509,7 @@
       '<div class="legend"><span>账号 Token '+esc(stamp)+'</span><b>'+
         (!t ? '未报告' : !stamp ? '总计 '+short(t.lifetime) : '日 '+short(t.day)+' · 周 '+short(t.week)+' · 累计 '+short(t.cumulative))+'</b></div>'+
       '<details '+ (state.open ? 'open' : '') +'><summary>已完成 '+digits(a.rounds)+' 轮 · 输出 '+digits(a.output)+' tok</summary>'+
+      tokenChart(t)+
       (t ? '<div class="legend"><span>日 '+esc(stamp)+'</span><span>'+exact(t.day)+'</span></div>'+
       '<div class="legend"><span>周 '+esc(start && start+'–'+stamp)+'</span><span>'+exact(t.week)+'</span></div>'+
       '<div class="legend"><span>累计 · 52 周</span><span>'+exact(t.cumulative)+'</span></div>'+

@@ -81,6 +81,28 @@ def details(sample):
     return detail
 
 
+def widget_activity(activity, wide):
+    """Send relative weekly points and their scale to extra-large layouts. Omit the daily history."""
+    tokens = (activity or {}).get("tokens")
+    if not tokens or "calendar" not in tokens:
+        return activity
+    brief = dict(tokens)
+    days = brief.pop("calendar")["days"]
+    if wide:
+        weeks = []
+        for i in range(0, len(days), 7):
+            values = [n for n in days[i:i+7] if n is not None]
+            weeks.append(sum(values) if values else None)
+        while weeks and weeks[-1] is None:
+            weeks.pop()
+        weeks = weeks[-20:]
+        peak = max((n for n in weeks if n is not None), default=0)
+        if weeks and peak < 2**53:
+            brief["peak"] = peak
+            brief["trend"] = [None if n is None else round(n * 100 / (peak or 1)) for n in weeks]
+    return dict(activity, tokens=brief)
+
+
 def widget_view(snapshot, view):
     """Serialize just the columns visible on this size and tab."""
     jobs, desktop = snapshot["jobs"], snapshot["desktop"]
@@ -102,6 +124,8 @@ def widget_view(snapshot, view):
         if view == "wide-home":
             for k in ("sampledModel", "reportedModel", "tokens"):
                 out["activity"][k] = desktop["activity"].get(k)
+    if out.get("activity"):
+        out["activity"] = widget_activity(out["activity"], view.startswith("wide-"))
     return dict(snapshot, jobs=dict(short, items=items), desktop=out)
 
 

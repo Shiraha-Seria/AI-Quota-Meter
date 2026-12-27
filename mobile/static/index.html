@@ -47,7 +47,12 @@
       <div class="billing" id="billing"></div>
       <div class="small" id="quota-info"></div>
     </section>
-    <section class="panel" id="token-summary" hidden></section>
+    <section class="panel" id="token-summary" hidden>
+      <div class="head"><h2>账号 Token</h2><button class="link" id="open-chart">查看趋势 <span aria-hidden="true">›</span></button></div>
+      <div id="token-digest"></div>
+      <div id="spark" aria-hidden="true"></div>
+      <div class="small" id="model-route"></div>
+    </section>
     <details class="panel" id="performance">
       <summary><strong>Codex 性能</strong><span id="speed"></span></summary>
       <div id="metrics"></div>
@@ -67,6 +72,29 @@
     <div class="note">对话按本轮已完成的工具操作计数，后台任务按已完成事件和检查点计数。未提供总步骤时只显示进展。名称来自桌面任务列表，默认隐藏名称，只有显式启用才读取。</div>
   </section>
   <section id="usage" class="stack" hidden>
+    <section id="trends" class="panel" hidden>
+      <div class="trend-top">
+        <h2>Token 活动</h2>
+        <div class="periods" role="group" aria-label="Token 统计周期">
+          <button data-period="day" aria-pressed="true">日</button>
+          <button data-period="week" aria-pressed="false">周</button>
+          <button data-period="cumulative" aria-pressed="false">累计</button>
+        </div>
+      </div>
+      <div class="reading">
+        <div><strong id="point-value"></strong><small id="point-label"></small></div>
+        <div class="stepper">
+          <button aria-label="上一个时间点" id="prev-point">‹</button>
+          <button aria-label="下一个时间点" id="next-point">›</button>
+        </div>
+      </div>
+      <div id="plot" role="slider" tabindex="0" aria-label="Token 历史，左右键切换时间点" aria-valuemin="1"></div>
+      <div class="trend-foot">
+        <select aria-label="显示范围" id="chart-window"></select>
+        <small id="chart-note"></small>
+        <button id="latest-point" class="link">回到最新</button>
+      </div>
+    </section>
     <section class="panel"><div class="head"><h2>ChatGPT</h2><small id="chat-plan"></small></div><div id="account-usage"></div><div id="chat-lines"></div></section>
     <section class="panel"><div class="head"><h2>Gemini</h2><small id="gem-plan"></small></div><div id="gem-lines"></div></section>
 
@@ -76,7 +104,7 @@
   </section>
   <section id="setup" class="stack" hidden>
     <section class="panel setup">
-      <h2>iPhone 与 iPad 小组件 · 2.2</h2>
+      <h2>iPhone 与 iPad 小组件 · 2.3.1</h2>
       <div class="widget-example">
         <div class="head"><b>模型监测</b><small>示例</small></div>
         <strong>整理学习计划</strong>
@@ -93,17 +121,18 @@
       <button class="copy" id="copy">复制通用小组件脚本</button>
       <p role="status" id="copy-state"></p>
       <textarea id="source" readonly hidden aria-label="小组件脚本"></textarea>
-      <p>可添加多个组件。参数留空为概览，也可填「任务」「用量」「性能」分别查看。性能页显示 GPT 路由与账号 Token。脚本含私网地址，请勿公开分享。</p>
+      <p>手机参数填「轮播」，组件每次成功刷新依次显示概览、任务、用量、性能。想手动上下滑动，可把几个同尺寸组件叠放，分别设置参数。</p>
+      <p>可添加多个组件。参数留空为概览，也可填「任务」「用量」「性能」分别查看。iPad 超大号概览显示近 20 周 Token 折线。脚本含私网地址，请勿公开分享。</p>
     </section>
     <section class="panel setup">
       <h2>主屏幕与同步</h2>
       <p>浏览器页面可从 Safari 分享菜单添加到主屏幕。保持手机或平板的 Tailscale 已连接。保持电脑上的移动服务运行。关闭服务后停止同步。</p>
-      <p>网页前台约每 5 秒同步。主屏幕有任务时最早 5 分钟后申请更新，空闲时约 30 分钟。低电量会降低频率，实际时间由系统安排。右上角显示快照时间，重置时间按本地时区显示。</p>
+      <p>执行进度约每 3 秒同步，其他页面约 3 至 5 秒。主屏幕有任务时最早 5 分钟后申请更新，空闲时约 30 分钟。低电量会降低频率，实际时间由系统安排。右上角显示快照时间，重置时间按本地时区显示。</p>
       <p>「可用重置槽」显示 Codex 官方返回的剩余次数，与每周及 5 小时自动重置分开。只有官方明确报告没有时才显示 0 次。这里不能使用或兑换重置。</p>
       <p>主屏幕会显示额度。已选择共享的任务名、金额也会显示。只读显示数据，不传对话正文、命令、工作路径或登录凭据。私网仅允许同一 Tailscale 账号访问。</p>
     </section>
   </section>
-  <footer><span id="scope">只读监测</span><span id="interval">前台同步</span></footer>
+  <footer><span id="scope">只读监测 · 2.3.1</span><span id="interval">前台同步</span></footer>
 </main>
 </body>
 </html>

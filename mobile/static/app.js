@@ -26,7 +26,7 @@ function elem(tag,content,cls="") {
 }
 const stateLabel = {
   running:"运行中", starting:"启动中", waiting_input:"等我处理", queued:"排队中",
-  pause_requested:"暂停中", paused:"已暂停", completed:"已完成", failed:"失败",
+  pause_requested:"暂停中", paused:"已暂停", completed:"已完成", ended:"已结束", failed:"失败",
   uncertain:"待确认", interrupted:"中断", canceled:"取消", cancelled:"取消"
 };
 const stageLabel = {
@@ -35,7 +35,7 @@ const stageLabel = {
   context:"整理上下文", message:"更新答复", waiting_input:"等待输入", pause_requested:"请求暂停",
   model:"模型处理", plan:"规划中", direct:"直连"
 };
-const ended = new Set(["completed","failed","interrupted","cancelled","canceled"]);
+const ended = new Set(["completed","ended","failed","interrupted","cancelled","canceled"]);
 let model=null, view="home", filter="active", online=false, request=null;
 const expanded = new Set();
 const events = {edit:"文件操作结束",command:"命令结束",tool:"工具调用结束",search:"查询结束",
@@ -58,7 +58,7 @@ function jobRow(j,full=false) {
   const label=j.source==="codex"?"对话":"后台";
   head.append(elem("b",j.name||"未命名任务"),elem("span",online?stateLabel[j.state]:"上次 · "+stateLabel[j.state],tone));
   const stage=elem("div",null,"stage");
-  const phase= j.state==="uncertain" ? "活动已过期" : j.state==="running" ?
+  const phase= j.state==="uncertain" ? "暂未收到新活动" : j.state==="running" ?
     stageLabel[j.phase]||"处理中" : j.state==="waiting_input" ? "请回到对话处理" :
     j.state==="starting"?"启动任务":j.state==="pause_requested"?"等待暂停回执":
     (j.state==="queued"?"进入队列 ":j.state==="paused"?"暂停于 ":"结束于 ")+clock(j.ended||j.last);
@@ -72,7 +72,7 @@ function jobRow(j,full=false) {
   if(full) {
     const details = [];
     if(j.state!=="queued") details.push("开始 "+clock(j.started,true));
-    if(j.state==="running"||j.state==="uncertain") details.push("最近活动 "+clock(j.last));
+    if(j.state==="running"||j.state==="uncertain") details.push("最近活动 "+clock(j.last,true));
     if(j.ended && j.ended>=j.started) details.push("历时 "+elapsed(j.ended-j.started));
     if(j.source==="hub") {
       details.push("检查点 "+j.checks);
@@ -100,29 +100,56 @@ function jobRow(j,full=false) {
   }
   return node;
 }
+function updateJobs(container,rows,full){
+  const list=id(container);
+  const before=new Map([...list.children].map(el=>[el.dataset.key,el]));
+  const focus=document.activeElement?.closest(".job");
+  const key=focus&&list.contains(focus)?focus.dataset.key:null;
+  let i=0;
+  for(const item of rows){
+    const old=before.get(item.key);
+    const sig=JSON.stringify([online,item]);
+    let row=old;
+    if(!old||old.snapshot!==sig){
+      row=jobRow(item,full);
+      row.dataset.key=item.key;
+      row.snapshot=sig;
+      if(old){
+        row.classList.add("advanced");
+        old.replaceWith(row);
+      }
+    }
+    if(list.children[i]!==row)list.insertBefore(row,list.children[i]||null);
+    i++;
+  }
+  while(list.children.length>rows.length)list.lastElementChild.remove();
+  if(key&&!document.activeElement?.closest(".job")){
+    [...list.children].find(row=>row.dataset.key===key)?.querySelector("summary")?.focus({preventScroll:true});
+  }
+}
 function showJobs() {
   const {counts:c,items,missing,truncated}=model.jobs;
   const disabled = !model.jobs.enabled || model.jobs.unavailable;
-  const count = n => disabled ? "—" : n||0;
+  const count = n => !online||disabled ? "—" : n||0;
   id("totals").replaceChildren(
     stat("运行中",count((c.running||0)+(c.starting||0)),"mint"),
     stat("等我处理",count(c.waiting_input),c.waiting_input?"warn":""),
     stat("排队",count(c.queued),"sky"),
     stat("待确认",count((c.uncertain||0)+(c.pause_requested||0)),"lilac"));
-  const active=items.filter(j=>group(j.state)==="active");
+  const active=online?items.filter(j=>group(j.state)==="active"):[];
   const shown=compact?1:2;
-  id("focus").replaceChildren(...active.slice(0,shown).map(j=>jobRow(j)));
-  if(!active.length) id("focus").append(elem("div",!model.jobs.enabled?"任务共享未启用":disabled?"暂时读不到进度":missing.length?"可用来源中没有进行中的任务":"暂时没有进行中的任务","empty"));
+  updateJobs("focus",active.slice(0,shown),false);
+  if(!active.length) id("focus").append(elem("div",!online?"任务进度待同步":!model.jobs.enabled?"任务共享未启用":disabled?"暂时读不到进度":missing.length?"可用来源中没有进行中的任务":"暂时没有进行中的任务","empty"));
   const remaining=Object.entries(c).filter(([s])=>group(s)==="active").reduce((total,entry)=>total+entry[1],0)-shown;
-  if(remaining>0)id("focus").append(elem("div","还有 "+remaining+" 项，点全部进度查看","empty"));
-  const selected=items.filter(j=>group(j.state)===filter);
-  const key= document.activeElement?.closest(".job")?.dataset.key;
-  id("job-list").replaceChildren(...selected.map(j=>{
-    const row=jobRow(j,true);row.dataset.key=j.key;return row;
-  }));
-  if(key) [...id("job-list").children].find(row=>row.dataset.key===key)?.querySelector("summary")?.focus({preventScroll:true});
-  if(!selected.length) id("job-list").append(elem("div",!model.jobs.enabled?"任务共享未启用，启动时可选 --tasks":disabled?"数据源暂不可用":"暂无此类记录","empty"));
-  id("job-count").textContent=(online?"":"上次同步 · ")+"显示 "+selected.length+" 项"+(truncated?" · 优先显示最近 30 项":"");
+  if(online&&remaining>0){
+    const more=elem("button","还有 "+remaining+" 项，点全部进度查看 ›","empty");
+    more.onclick=()=>id("all").click();
+    id("focus").append(more);
+  }
+  const selected=!online&&filter==="active"?[]:items.filter(j=>group(j.state)===filter);
+  updateJobs("job-list",selected,true);
+  if(!selected.length) id("job-list").append(elem("div",!online?"等待重新同步任务状态":!model.jobs.enabled?"任务共享未启用，启动时可选 --tasks":disabled?"数据源暂不可用":"暂无此类记录","empty"));
+  id("job-count").textContent=(online?"":"上次同步 · ")+"显示 "+selected.length+" 项 · 进度采样 "+clock(model.jobs.at)+(truncated?" · 优先显示最近 30 项":"");
   updateTimers();
 }
 function updateTimers() {
@@ -137,21 +164,198 @@ function price(n,unit="¥") {
   const v=Math.abs(n);
   return (n<0?"−":"")+(v>0&&v<.01?"<":"")+prefix+(v>0 && v<0.01 ? 0.01 : v).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
 }
+// Calendar dates come from account/usage/read. Read them in UTC to keep the same day on every device.
+let startPoint=0, endPoint=0;
+const ranges={day:14,week:12,cumulative:52};
+let chartMode="day", calendar=null, points=[], cursor=0, latest=0, plotWidth=0, chartStamp="";
+const compactCount=v=>number(v)?new Intl.NumberFormat("en",{notation:"compact",maximumFractionDigits:2}).format(v):"—";
+const dayDate=i=>new Date(calendar.start+i*86400000).toISOString().slice(0,10);
+const md=date=>date.slice(5).replace("-","/");
+function shape(parent,tag,attrs,label){
+  const el=document.createElementNS("http://www.w3.org/2000/svg",tag);
+  for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);
+  if(label!==undefined)el.textContent=label;
+  parent.append(el);
+  return el;
+}
+function drawLine(svg,values,x,y,base,fill,color){
+  const defs=shape(svg,"defs",{});
+  const grad=shape(defs,"linearGradient",{id:fill,x1:"0",x2:"0",y1:"0",y2:"1"});
+  shape(grad,"stop",{offset:"0%","stop-color":color,"stop-opacity":".27"});
+  shape(grad,"stop",{offset:"100%","stop-color":color,"stop-opacity":".015"});
+  // Each gap starts a new segment so a missing day never looks like a zero.
+  let segment=[];
+  function flush(){
+    if(segment.length>1){
+      shape(svg,"path",{d:"M"+segment.join(" L")+" V"+base+" H"+segment[0].split(" ")[0]+" Z",fill:"url(#"+fill+")"});
+      shape(svg,"path",{d:"M"+segment.join(" L"),stroke:color,"stroke-width":2.3,"stroke-linecap":"round","stroke-linejoin":"round",fill:"none"});
+    }else if(segment.length===1){
+      const [cx,cy]=segment[0].split(" ");
+      shape(svg,"circle",{cx,cy,r:2.6,fill:color});
+    }
+    segment=[];
+  }
+  values.forEach((v,i)=>{
+    if(number(v))segment.push(x(i).toFixed(2)+" "+y(v).toFixed(2));
+    else flush();
+  });
+  flush();
+}
+function selectPoint(index){
+  cursor=Math.min(latest,Math.max(0,index));
+  if(cursor<startPoint||cursor>endPoint){drawChart();return;}
+  const plot=id("plot");
+  const daily=chartMode==="day", first=daily?cursor:cursor*7;
+  const end=daily?cursor:Math.min(first+6,calendar.last);
+  const stamp=daily?dayDate(first):chartMode==="week"?md(dayDate(first))+" – "+md(dayDate(end)):"截至 "+dayDate(end);
+  const val=number(points[cursor])?countText(points[cursor]):"未报告";
+  id("point-value").textContent=val;
+  id("point-label").textContent=stamp+" · "+({day:"当日",week:"当周",cumulative:"累计"})[chartMode]+" Token";
+  plot.setAttribute("aria-valuenow",cursor+1);
+  plot.setAttribute("aria-valuemax",latest+1);
+  plot.setAttribute("aria-valuetext",stamp+" "+val+" Token");
+  id("prev-point").disabled=cursor===0;
+  id("next-point").disabled=cursor===latest;
+  id("latest-point").disabled=cursor===latest;
+  const focus=plot.querySelector(".picked"), dot=plot.querySelector(".dot");
+  if(focus)focus.setAttribute("transform","translate("+focus.dataset.step*(cursor-startPoint)+" 0)");
+  if(dot){
+    const v=points[cursor];
+    dot.setAttribute("visibility",number(v)?"visible":"hidden");
+    if(number(v))dot.setAttribute("cy",Number(dot.dataset.base)-v*dot.dataset.scale);
+  }
+}
+function drawChart(){
+  const plot=id("plot");
+  if(!calendar||!plot.clientWidth)return;
+  plotWidth=plot.clientWidth;
+  const daily=chartMode==="day", duration=ranges[chartMode];
+  startPoint=Math.max(0,latest+1-duration*(1+Math.floor((latest-cursor)/duration)));
+  endPoint=latest-duration*Math.floor((latest-cursor)/duration);
+  const values=points.slice(startPoint,endPoint+1);
+  const max=Math.max(4,...values.filter(number));
+  const unit=10**Math.floor(Math.log10(max));
+  const peak=[1,1.5,2,2.5,3,4,5,6,8,10].find(n=>n*unit>=max)*unit;
+  const left=48, top=14, bottom=plotWidth>470?190:152, right=plotWidth-14;
+  const step=(right-left)/Math.max(1,values.length-1);
+  const x=i=>left+step*i, scale=(bottom-top)/peak, y=n=>bottom-n*scale;
+  const color=chartMode==="cumulative"?"#acaaff":chartMode==="week"?"#81c9ff":"#62e2bb";
+  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  svg.setAttribute("viewBox","0 0 "+plotWidth+" "+(bottom+29));
+  svg.setAttribute("aria-hidden","true");
+  for(let i=0;i<=4;i++){
+    const value=peak*i/4,at=y(value);
+    shape(svg,"path",{d:"M"+left+" "+at+"H"+right,class:"grid-line"});
+    shape(svg,"text",{x:left-9,y:at+3,"text-anchor":"end",class:"tick"},compactCount(value));
+  }
+  const ticks=Math.min(values.length,plotWidth>570?7:plotWidth>390?5:4);
+  for(let i=0;i<ticks;i++){
+    const index=Math.round(i*(values.length-1)/Math.max(ticks-1,1));
+    const at=(startPoint+index)*(daily?1:7);
+    shape(svg,"text",{x:x(index),y:bottom+21,"text-anchor":"middle",class:"tick"},md(dayDate(daily||chartMode==="week"?at:Math.min(at+6,calendar.last))));
+  }
+  drawLine(svg,values,x,y,bottom,"history-fill",color);
+  if(values.length<=30)values.forEach((n,i)=>{
+    if(number(n))shape(svg,"circle",{cx:x(i),cy:y(n),r:2.6,fill:"#132536",stroke:color,"stroke-width":1.4});
+  });
+  const focus=shape(svg,"g",{class:"picked","data-step":step});
+  shape(focus,"path",{d:"M"+left+" "+top+"V"+bottom,stroke:color,"stroke-dasharray":"3 4","stroke-opacity":".7"});
+  shape(focus,"circle",{cx:left,r:5,fill:color,stroke:"#f5fdff","stroke-width":2,class:"dot","data-base":bottom,"data-scale":scale});
+  plot.replaceChildren(svg);
+  const from=dayDate(startPoint*(daily?1:7)), until=dayDate(daily?endPoint:Math.min(endPoint*7+6,calendar.last));
+  id("chart-note").textContent=md(from)+" – "+md(until)+(values.some(n=>!number(n))?" · 缺报留空":"");
+  const locate=e=>{
+    const r=svg.getBoundingClientRect(), rel=e.clientX-r.left-left;
+    if(rel< -10||rel>right-left+10||e.clientY-r.top>bottom+8)return;
+    selectPoint(Math.min(endPoint,startPoint+Math.max(0,Math.round(rel/step))));
+  };
+  svg.onpointerdown=locate;
+  svg.onpointermove=e=>{if(e.pointerType==="mouse"||e.buttons)locate(e)};
+  selectPoint(cursor);
+}
+function period(mode){
+  chartMode=mode;
+  for(const btn of nodes("[data-period]"))btn.setAttribute("aria-pressed",String(mode===btn.dataset.period));
+  if(!calendar)return;
+  points=mode==="day"?calendar.days:calendar[mode];
+  latest=mode==="day"?calendar.last:Math.floor(calendar.last/7);
+  cursor=latest;
+  const period=id("chart-window"), daily=mode==="day";
+  period.replaceChildren(...(daily?[7,14,30,90,364]:[12,26,52]).map(n=>new Option(n===364?"52 周":n+(daily?" 天":" 周"),String(n))));
+  period.value=String(ranges[mode]);
+  drawChart();
+}
+function trends(t){
+  const c=t?.calendar;
+  const panel=id("trends");
+  const valid=c&&Array.isArray(c.days)&&c.days.length===364&&Number.isFinite(Date.parse(c.first+"T00:00:00Z"))&&c.days.some(number);
+  panel.hidden=!valid;
+  id("open-chart").hidden=!valid;
+  if(!valid){
+    calendar=null;chartStamp="";points=[];plotWidth=0;
+    for(const k of ["spark","plot","point-value","point-label","chart-note"])id(k).replaceChildren();
+    return;
+  }
+  const key=JSON.stringify(c);
+  if(key===chartStamp){
+    if(view==="usage"&&plotWidth!==id("plot").clientWidth)drawChart();
+    return;
+  }
+  chartStamp=key;plotWidth=0;
+  const days=c.days,week=[],cumulative=[];
+  let sum=0,last=days.length-1;
+  while(!number(days[last]))last--;
+  for(let i=0;i<days.length;i+=7){
+    const part=days.slice(i,i+7).filter(number);
+    const n=part.reduce((x,y)=>x+y,0);
+    sum+=n;
+    week.push(part.length&&Number.isSafeInteger(n)?n:null);
+    cumulative.push(part.length&&Number.isSafeInteger(sum)?sum:null);
+  }
+  calendar={start:Date.parse(c.first+"T00:00:00Z"),days,week,cumulative,last};
+  const spark=id("spark");spark.replaceChildren();
+  const trail=days.slice(Math.max(0,last-27),last+1);
+  const max=Math.max(1,...trail.filter(number));
+  const svg=shape(spark,"svg",{viewBox:"0 0 280 44",preserveAspectRatio:"none"});
+  const x=i=>4+(28-trail.length+i)*10, y=n=>40-n*35/max;
+  drawLine(svg,trail,x,y,41,"brief-fill","#6adcbc");
+  shape(svg,"circle",{cx:x(trail.length-1),cy:y(trail[trail.length-1]),r:3.1,fill:"#a7ffe1"});
+  period(chartMode);
+}
+for(const b of nodes("[data-period]"))b.onclick=()=>period(b.dataset.period);
+id("plot").onkeydown=e=>{
+  if(!calendar)return;
+  const delta=1;
+  const index={ArrowLeft:cursor-delta,ArrowRight:cursor+delta,ArrowUp:cursor-1,ArrowDown:cursor+1,Home:0,End:latest,PageUp:cursor-ranges[chartMode],PageDown:cursor+ranges[chartMode]}[e.key];
+  if(number(index)){e.preventDefault();selectPoint(index);}
+};
+id("chart-window").onchange=e=>{ranges[chartMode]=Number(e.target.value);drawChart();};
+id("prev-point").onclick=()=>selectPoint(cursor-1);
+id("next-point").onclick=()=>selectPoint(cursor+1);
+id("latest-point").onclick=()=>selectPoint(latest);
+id("open-chart").onclick=()=>{switchView("usage");id("trends").scrollIntoView({block:"nearest"});};
+if(typeof ResizeObserver==="function")new ResizeObserver(()=>{
+  if(calendar&&id("plot").clientWidth!==plotWidth)drawChart();
+}).observe(id("plot"));
 function gptUsage(desk) {
   const a=desk?.activity, t=a?.tokens;
   const card=id("token-summary");
   card.hidden=!a||desk.paused;
-  if(card.hidden){card.replaceChildren();id("account-usage").replaceChildren();return;}
+  trends(card.hidden?null:t);
+  if(card.hidden){
+    id("token-digest").replaceChildren();
+    id("model-route").replaceChildren();
+    id("account-usage").replaceChildren();return;
+  }
   const route=a.reportedModel
     ?(a.sampledModel&&a.sampledModel!==a.reportedModel?a.sampledModel+" → ":"")+a.reportedModel
     :"未报告"+(a.sampledModel?" · 采样 "+a.sampledModel:"");
-  const stamp=(t?.date||"").slice(5).replace("-","/");
-  const start=(t?.weekStart||"").slice(5).replace("-","/");
-  const short=v=>number(v)?new Intl.NumberFormat("en",{notation:"compact",maximumFractionDigits:2}).format(v):"—";
-  const title="账号 Token"+(stamp?" · "+stamp:"");
-  const totals=!t?"未报告":!stamp?"总计 "+short(t.lifetime):
-    "日 "+short(t.day)+" · 周 "+short(t.week)+" · 累计 "+short(t.cumulative);
-  detailRows(card.id,[["GPT 实际路由",route,a.reportedModel?"mint":""],[title,totals,"sky"]]);
+  const stamp=t?.date?md(t.date):"";
+  const start=t?.weekStart?md(t.weekStart):"";
+  const values=[["日 "+stamp,t?.day],["周 "+start,t?.week],
+    number(t?.cumulative)?["累计 52 周",t.cumulative]:["账号总计",t?.lifetime]];
+  id("token-digest").replaceChildren(...values.map(([label,v])=>stat(label,compactCount(v),"")));
+  id("model-route").textContent="GPT 实际路由  "+route;
   detailRows("account-usage",[
     ["GPT 实际路由",route,a.reportedModel?"mint":""],
     ["Token · 日"+(stamp?" "+stamp:""),countText(t?.day)],
@@ -358,11 +562,12 @@ async function sync() {
     const data=await response.json();
     const fresh=at=>number(at)&&data.now-at<15&&data.now-at>=-4;
     if(data.version!==2||!number(data.now)||!Array.isArray(data.jobs?.items)||!fresh(data.jobs.at))throw Error();
-    if(data.desktop!==null && (!data.desktop?.providers||!fresh(data.desktop.at)))throw Error();
+    if(!data.desktop?.providers||!fresh(data.desktop.at))data.desktop=null;
     if(!data.desktop && data.jobs.missing.length===2)throw Error();
     if(request!==ctl) return;
     model=data; online=true; synced=performance.now(); receivedWall=Date.now(); backoff=0;
-    refreshSec=5;
+    const active=data.jobs.counts.running||data.jobs.counts.starting;
+    refreshSec=view==="process"||(view==="home"&&active)?3:5;
   } catch {
     if(request!==ctl)return;
     online=false;refreshSec=Math.min(30,5*2**Math.min(3,backoff++));
@@ -376,12 +581,14 @@ async function sync() {
   }
 }
 function interrupt(){
-  clearTimeout(next);
+  clearTimeout(next);next=0;
   if(request){request.abort();request=null;}
   id("refresh").disabled=false;
 }
 function switchView(name){
+  const returning=view!==name&&(name==="home"||name==="process");
   view=name;
+  if(returning&&model&&age()>2000)resumePage();
   render();
   if(view==="setup"){
     if(location.protocol==="https:") prepareWidget();
@@ -453,15 +660,22 @@ id("copy").onclick=async()=>{
 };
 document.addEventListener("visibilitychange",()=>{
   if(document.hidden){interrupt();return;}
-  if(model && age()>12000){online=false;render();}
+  if(model && age()>5000){online=false;render();}
   sync();
 });
 window.addEventListener("offline",()=>{interrupt();online=false;refreshSec=5;render();next=setTimeout(sync,5000)});
 window.addEventListener("online",sync);
 window.addEventListener("pagehide",interrupt);
-window.addEventListener("pageshow",e=>{if(e.persisted)sync()});
+function resumePage(){
+  if(document.hidden)return;
+  if(!model){sync();return;}
+  if(age()>10000){interrupt();online=false;render();sync();}
+  else if(!request&&(!next||age()>2000))sync();
+}
+window.addEventListener("pageshow",resumePage);
+window.addEventListener("focus",resumePage);
 setInterval(()=>{if(document.hidden||!model)return;
-  if(online && age()>15000){online=false;render();}
+  if(online && age()>12000)resumePage();
   if(online)updateTimers();
 },1000);
 try{compact=localStorage.getItem("quota-compact")==="1"}catch{}

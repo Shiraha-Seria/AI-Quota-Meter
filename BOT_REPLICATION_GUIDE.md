@@ -195,3 +195,9 @@ Verify `open_quota_meter.structuredContent.meter_version` in the intended client
 - Keep the official account/usage/read totals in the app-only activity object. Calendar weeks start Sunday. Label the last reported date and distinguish the current 52-week chart window from account lifetime. See the [Codex chart implementation](https://github.com/openai/codex/blob/main/codex-rs/tui/src/analytics/activity_chart.rs).
 - A token usage record can reflect [sampling settings](https://github.com/openai/codex/blob/main/codex-rs/core/src/session/mod.rs). Only a matching server diagnostic or explicit reroute can populate the reported model. Unknown stays unknown. Never expose thread or turn identifiers, event text, or raw daily records.
 - A desktop activity-only poll cannot initiate a provider request. Respect the cloud switch and mobile activity opt-in. No sign-in, redeem, or inference methods are needed. Run the token and dashboard suites alongside the existing checks.
+
+### Mobile revision 2.3.1
+
+Keep the original four widget parameters and accept 轮播 for opt-in rotation. Select one view before the request. Advance a single local page digit only after a valid response. Never write amounts or titles to that cache. Web activity uses line charts over a Sunday-aligned 52-week window. Small payloads omit the calendar, and extra-large widgets receive up to 20 weekly levels and their peak without daily counts. Leave unreported days blank. Only the app display may see account statistics.
+
+Verify a running conversation, terminal state, page suspension and a new turn with the same name. Exclude attached threads and duplicate Hub work. Preserve periodic refresh after restoring the page, including when a page transition does not set the persisted flag. Use synthetic summaries for UI snapshots.

@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 352" role="img" aria-labelledby="title desc">
-  <title id="title">AI Quota Meter · iPhone 与 iPad 主屏幕</title>
-  <desc id="desc">用虚构数据演示订阅剩余额度、重置槽和真实任务模式下的进度布局。示意图并非设备截图。</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 650" role="img" aria-labelledby="title desc">
+  <title id="title">AI Quota Meter · 2.3.1 移动端</title>
+  <desc id="desc">用虚构数据演示订阅剩余额度、任务进度、重置槽以及日、周、累计 Token 折线。示意图并非设备截图。</desc>
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop stop-color="#122037"/><stop offset="1" stop-color="#122b33"/>
@@ -17,12 +17,13 @@
       .p {fill:#e2bbff;font-weight:600}
       .sub {fill:#bed0e4}
       .accent {fill:#ffc584;font-weight:600}
+      .axis {fill:#a6bed4;font-size:11px}
       .cap {fill:#bed0e4;font-size:15px;letter-spacing:1px}
     </style>
   </defs>
-  <rect width="1040" height="352" rx="28" fill="url(#bg)"/>
+  <rect width="1040" height="650" rx="28" fill="url(#bg)"/>
   <text x="34" y="39" class="cap">iPhone  ·  概览</text>
-  <text x="418" y="39" class="cap">iPad  ·  超大号双栏</text>
+  <text x="418" y="39" class="cap">iPad  ·  超大号双栏与用量趋势</text>
   <text x="1004" y="39" text-anchor="end" class="muted">示意图  /  虚构数据</text>
   <g transform="translate(32 61)">
     <rect width="354" height="230" rx="26" fill="#0d1928" stroke="#30485f"/>
@@ -53,19 +54,79 @@
     <text x="22" y="148" class="muted">GPT 实际路由</text>
     <text x="256" y="148" class="t" text-anchor="end">gpt-6.3-astra</text>
     <text x="22" y="176" class="muted">Token 01/08　日 120K　周 830K</text>
-    <text x="22" y="206" class="sub">Codex</text>
-    <text x="256" y="206" class="t" text-anchor="end">24.3 tok/s</text>
+    <path d="M22 216H256 M22 189H256" stroke="#203750"/>
+    <path d="M22 206L34 205L46 195L58 208L70 202L82 207L94 201L106 211L118 211L130 200L142 207L154 203L166 214L178 199L190 205L202 197L214 205L226 190L238 211L250 188" fill="none" stroke="#79e5c2" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="250" cy="188" r="3.8" fill="#ecfffa"/>
     <text x="312" y="67">ChatGPT Pro</text>
     <text x="568" y="67" class="t" text-anchor="end">78.3%</text>
-    <text x="312" y="87" class="muted">本周 78.3%　·　5 小时 91.7%</text>
+    <path d="M312 76H568 M312 126H568" stroke="#293950" stroke-width="4"/>
+    <path d="M312 76H512" stroke="#8dedd1" stroke-width="4"/><path d="M312 126H420" stroke="#e2bbff" stroke-width="4"/>
+    <text x="312" y="94" class="muted">本周 78.3%　·　5 小时 91.7%</text>
     <text x="312" y="117">Gemini Pro</text>
     <text x="568" y="117" class="p" text-anchor="end">42.1%</text>
-    <text x="312" y="137" class="muted">本周 76.4%　·　5 小时 42.1%</text>
+    <text x="312" y="144" class="muted">本周 76.4%　·　5 小时 42.1%</text>
     <text x="312" y="171" class="sub">可用重置槽</text>
     <text x="568" y="171" class="t" text-anchor="end">2 次</text>
     <text x="312" y="206" class="sub">Ollama</text>
     <text x="568" y="206" class="t" text-anchor="end">已就绪</text>
   </g>
-  <text x="32" y="327" class="muted">AI Quota Meter　 /　 Scriptable　 ·　 Tailscale</text>
-  <text x="1008" y="327" text-anchor="end" class="muted">额度　 ·　 进度　 ·　 用量　 ·　 性能</text>
+
+  <text x="34" y="329" class="cap">网页  ·  Token 活动</text>
+  <text x="1004" y="329" class="muted" text-anchor="end">点选或沿折线拖动查看数值　 /　 演示数据截至 2026-01-08</text>
+  <g transform="translate(32 352)">
+    <rect width="312" height="242" rx="22" fill="#101d2e" stroke="#30485f"/>
+    <text x="20" y="31" class="title">日用量</text>
+    <text x="292" y="31" class="muted" text-anchor="end">近 14 天</text>
+    <text x="19" y="69" style="font-size:27px;font-weight:650">120,000</text>
+    <path d="M48 94H293 M48 147H293 M48 200H293" stroke="#30445a" stroke-dasharray="3 4"/>
+    <text x="41" y="98" class="axis" text-anchor="end">300K</text>
+    <text x="41" y="151" class="axis" text-anchor="end">150K</text>
+    <text x="41" y="204" class="axis" text-anchor="end">0</text>
+    <path d="M48 132L67 191L86 181L105 200L123 199L142 168L161 137L180 178L199 177L218 168L236 105L255 151L274 126L293 158L293 200H48Z" fill="#62e2bb" fill-opacity=".08"/>
+    <path d="M48 132L67 191L86 181L105 200L123 199L142 168L161 137L180 178L199 177L218 168L236 105L255 151L274 126L293 158" fill="none" stroke="#62e2bb" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M293 94V200" stroke="#62e2bb" stroke-dasharray="3 5" stroke-opacity=".7"/>
+    <circle cx="293" cy="158" r="4.8" fill="#62e2bb" stroke="#f4fcff" stroke-width="2"/>
+    <text x="48" y="223" text-anchor="middle" class="axis">12/26</text>
+    <text x="123" y="223" text-anchor="middle" class="axis">12/30</text>
+    <text x="218" y="223" text-anchor="middle" class="axis">01/04</text>
+    <text x="293" y="223" text-anchor="middle" class="axis">01/08</text>
+  </g>
+  <g transform="translate(364 352)">
+    <rect width="312" height="242" rx="22" fill="#101d2e" stroke="#30485f"/>
+    <text x="20" y="31" class="title">周用量</text>
+    <text x="292" y="31" class="muted" text-anchor="end">近 12 周</text>
+    <text x="19" y="69" style="font-size:27px;font-weight:650">830,000</text>
+    <path d="M48 94H293 M48 147H293 M48 200H293" stroke="#30445a" stroke-dasharray="3 4"/>
+    <text x="41" y="98" class="axis" text-anchor="end">1M</text>
+    <text x="41" y="151" class="axis" text-anchor="end">500K</text>
+    <text x="41" y="204" class="axis" text-anchor="end">0</text>
+    <path d="M48 152L70 140L93 148L115 139L137 159L159 133L182 145L204 131L226 146L248 120L271 152L293 112L293 200H48Z" fill="#81c9ff" fill-opacity=".08"/>
+    <path d="M48 152L70 140L93 148L115 139L137 159L159 133L182 145L204 131L226 146L248 120L271 152L293 112" fill="none" stroke="#81c9ff" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M293 94V200" stroke="#81c9ff" stroke-dasharray="3 5" stroke-opacity=".7"/>
+    <circle cx="293" cy="112" r="4.8" fill="#81c9ff" stroke="#f4fcff" stroke-width="2"/>
+    <text x="48" y="223" text-anchor="middle" class="axis">10/19</text>
+    <text x="137" y="223" text-anchor="middle" class="axis">11/16</text>
+    <text x="204" y="223" text-anchor="middle" class="axis">12/07</text>
+    <text x="293" y="223" text-anchor="middle" class="axis">01/04</text>
+  </g>
+  <g transform="translate(696 352)">
+    <rect width="312" height="242" rx="22" fill="#101d2e" stroke="#30485f"/>
+    <text x="20" y="31" class="title">累计用量</text>
+    <text x="292" y="31" class="muted" text-anchor="end">近 52 周</text>
+    <text x="19" y="69" style="font-size:27px;font-weight:650">28,500,000</text>
+    <path d="M48 94H293 M48 147H293 M48 200H293" stroke="#30445a" stroke-dasharray="3 4"/>
+    <text x="41" y="98" class="axis" text-anchor="end">30M</text>
+    <text x="41" y="151" class="axis" text-anchor="end">15M</text>
+    <text x="41" y="204" class="axis" text-anchor="end">0</text>
+    <path d="M48 198L53 196L58 194L62 192L67 190L72 189L77 187L82 185L86 183L91 182L96 181L101 180L106 178L110 177L115 175L120 173L125 172L130 170L134 168L139 166L144 164L149 162L154 160L158 158L163 156L168 153L173 151L178 148L183 146L187 144L192 141L197 139L202 137L207 135L211 133L216 131L221 129L226 127L231 125L235 123L240 122L245 120L250 118L255 116L259 115L264 112L269 111L274 108L279 107L283 104L288 102L293 99L293 200H48Z" fill="#acaaff" fill-opacity=".08"/>
+    <path d="M48 198L53 196L58 194L62 192L67 190L72 189L77 187L82 185L86 183L91 182L96 181L101 180L106 178L110 177L115 175L120 173L125 172L130 170L134 168L139 166L144 164L149 162L154 160L158 158L163 156L168 153L173 151L178 148L183 146L187 144L192 141L197 139L202 137L207 135L211 133L216 131L221 129L226 127L231 125L235 123L240 122L245 120L250 118L255 116L259 115L264 112L269 111L274 108L279 107L283 104L288 102L293 99" fill="none" stroke="#acaaff" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M293 94V200" stroke="#acaaff" stroke-dasharray="3 5" stroke-opacity=".7"/>
+    <circle cx="293" cy="99" r="4.8" fill="#acaaff" stroke="#f4fcff" stroke-width="2"/>
+    <text x="48" y="223" text-anchor="middle" class="axis">01/18</text>
+    <text x="130" y="223" text-anchor="middle" class="axis">05/17</text>
+    <text x="211" y="223" text-anchor="middle" class="axis">09/13</text>
+    <text x="293" y="223" text-anchor="middle" class="axis">01/08</text>
+  </g>
+  <text x="32" y="629" class="muted">AI Quota Meter　 /　 Scriptable　 ·　 Tailscale</text>
+  <text x="1008" y="629" text-anchor="end" class="muted">额度　 ·　 进度　 ·　 用量　 ·　 性能　 ·　 轮播</text>
 </svg>

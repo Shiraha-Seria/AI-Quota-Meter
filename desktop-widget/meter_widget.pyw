@@ -20,7 +20,7 @@ if str(ROOT_DIR) not in sys.path:
 
 from core.collectors import QuotaCache, _fmt_local_time, _parse_iso_timestamp
 from core.subscriptions import CYCLES, PROVIDERS, SUGGESTIONS
-from core.token_activity import route_text, token_text
+from core.token_activity import draw_token_trend, route_text, token_text
 
 
 BG = "#141B29"
@@ -349,6 +349,13 @@ class DesktopMeter:
             for line in ("GPT 实际路由   " + route_text(activity), token_text(activity.get("tokens"))):
                 tk.Label(self.body, text=line, bg=BG, fg=GPT, font=("Segoe UI", 8), justify="left",
                          wraplength=352).pack(anchor="w", pady=(3, 0))
+            if not self.compact:
+                trend = tk.Canvas(self.body, width=336, height=23, bg=BG, highlightthickness=0)
+                if draw_token_trend(trend, activity.get("tokens"), 86, 20, GPT, DIM):
+                    trend.create_text(0, 12, text="近 28 日", font=("Segoe UI", 8), fill=DIM, anchor="w")
+                    trend.pack(anchor="w", pady=(3, 0))
+                else:
+                    trend.destroy()
         self.footer.configure(text=f"本机采集 · 更新于 {data.get('collected_at', '--')}")
 
 

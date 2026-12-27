@@ -32,8 +32,20 @@ def preview():
                    activity=dict(at=now, active=True, rate=24.3, cache=97.2, context=41, rounds=12, duration=136,
                                  sampledModel="gpt-6.3-astra", reportedModel="gpt-6.3-astra",
                                  tokens=dict(date="2026-01-08", weekStart="2026-01-04", day=120000,
-                                             week=830000, cumulative=28500000, lifetime=54200000),
+                                             week=830000, cumulative=28500000, lifetime=54200000, calendar=example_calendar()),
                                  tools=16.7, used=84000, limit=204800, output=3200,
                                  recent=[20, 21, 24, 19, 25, 22, 21, 28, 23, 24.3],
                                  durations=[110, 100, 98, 117, 129, 94, 100, 114, 112, 129]))
     return dict(version=2, demo=True, now=now, desktop=desktop, jobs=jobs)
+
+
+def example_calendar():
+    # Deterministic demo, matching the displayed week and 52-week totals.
+    weights = [((i * 31 + i // 8 * 17 + (i % 4) * 25) % 131 + 1) * (1 if i % 7 in (0, 6) else 3)
+               if i % 13 else 0 for i in range(357)]
+    total = sum(weights)
+    days = [27670000 * n // total for n in weights]
+    days[-1] += 27670000 - sum(days)
+    days[0] = None
+    days.extend([90000, 270000, 140000, 210000, 120000, None, None])
+    return dict(first="2025-01-12", days=days)

@@ -45,6 +45,19 @@ class TokenActivity(unittest.TestCase):
             "week": None, "cumulative": None, "lifetime": 0,
         })
 
+    def test_private_calendar(self):
+        today = date(2026, 1, 5)
+        rows = [bucket("2026-01-04", 11), bucket("2026-01-04", 9), bucket("2026-01-05", 0),
+                bucket("2026-01-06", 120), bucket("2025-01-05", 33)]
+        result = {"dailyUsageBuckets": rows, "accountId": "PRIVATE"}
+        values = token_totals(result, today, calendar=True)
+        calendar = values.pop("calendar")
+        self.assertEqual(values, token_totals(result, today))
+        self.assertEqual(calendar["first"], "2025-01-12")
+        self.assertEqual(calendar["days"], [None] * 357 + [20, 0] + [None] * 5)
+        self.assertEqual(set(calendar), {"first", "days"})
+        self.assertNotIn("calendar", token_totals({"summary": {"lifetimeTokens": 12}}, today, calendar=True))
+
     def test_duplicates_and_private_details(self):
         private = "PRIVATE_FIXTURE"
         result = {

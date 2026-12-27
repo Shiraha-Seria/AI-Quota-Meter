@@ -3,7 +3,43 @@ const fs=require("node:fs");
 const assert=require("node:assert/strict");
 const input=JSON.parse(fs.readFileSync(0,"utf8"));
 const AsyncFunction=Object.getPrototypeOf(async()=>{}).constructor;
-const run=new AsyncFunction("config","args","ListWidget","Color","Font","Request","Script","SFSymbol","Size","Device",input.js);
+const run=new AsyncFunction("config","args","ListWidget","Color","Font","Request","Script","SFSymbol","Size","Device","DrawContext","Rect","FileManager","Path","Point",input.js);
+  class Point{constructor(x,y){Object.assign(this,{x,y})}}
+  class Path{
+    constructor(){this.d=""}
+    move(p){this.d+="M"+p.x+" "+p.y}
+    addLine(p){this.d+="L"+p.x+" "+p.y}
+  }
+  class Rect{constructor(x,y,w,h){Object.assign(this,{x,y,w,h})}}
+  class DrawContext{
+    constructor(){this.rects=[]}
+    setFillColor(c){this.color=c.value}
+    fillRect({x,y,w,h}){
+      assert(x>=0&&y>=0&&w>0&&h>0&&x+w<=this.size.width&&y+h<=this.size.height);
+      this.rects.push('<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+this.color+'"/>');
+    }
+    setStrokeColor(c){this.stroke=c.value}
+    setLineWidth(w){this.lineWidth=w}
+    addPath(p){this.d=p.d}
+    strokePath(){
+      assert(this.d.startsWith("M")&&!this.d.includes("NaN"));
+      this.rects.push('<path d="'+this.d+'" fill="none" stroke="'+this.stroke+'" stroke-width="'+this.lineWidth+'"/>');
+    }
+    fillEllipse({x,y,w,h}){
+      assert(x>=0&&y>=0&&x+w<=this.size.width&&y+h<=this.size.height);
+      this.rects.push('<ellipse cx="'+(x+w/2)+'" cy="'+(y+h/2)+'" rx="'+w/2+'" ry="'+h/2+'" fill="'+this.color+'"/>');
+    }
+    getImage(){
+      assert([1,2,24].includes(this.rects.length));
+      const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+this.size.width+'" height="'+this.size.height+'">'+this.rects.join("")+'</svg>';
+      return "data:image/svg+xml;base64,"+Buffer.from(svg).toString("base64");
+    }
+  }
+  const pages=new Map();
+  const FileManager={local:()=>({
+    cacheDirectory:()=>"local",joinPath:(dir,file)=>dir+"/"+file,fileExists:path=>pages.has(path),
+    readString:path=>pages.get(path),writeString(path,value){assert.match(value,/^[0-3]$/);pages.set(path,value)}
+  })};
   class Size{constructor(width,height){this.width=width;this.height=height}}
   class Box{
     constructor(kind="column"){this.kind=kind;this.children=[]}
@@ -33,7 +69,7 @@ async function sample(family,param,fixture,delay,battery=.8,charging=false) {
     async loadJSON(){
       assert.equal(this.headers["X-Quota-View"],"1");
       assert.equal(this.headers["X-Quota-Widget"],view);
-      assert.equal(this.headers["X-Quota-Widget-Version"],"2.2");
+      assert.equal(this.headers["X-Quota-Widget-Version"],"2.3.1");
       assert.equal(this.headers["X-Quota-Launch"],"widget");
       assert.equal(this.onRedirect({}),null);
       assert.equal(this.timeoutInterval,7);
@@ -44,7 +80,7 @@ async function sample(family,param,fixture,delay,battery=.8,charging=false) {
   const before=Date.now();
   await run({runsInWidget:true,widgetFamily:family},{widgetParameter:param},Box,colors,style,Request,
     {complete(){},setWidget:w=>{output=w}},glyph,Size,
-    {batteryLevel:()=>battery,isCharging:()=>charging,isFullyCharged:()=>false});
+    {batteryLevel:()=>battery,isCharging:()=>charging,isFullyCharged:()=>false},DrawContext,Rect,FileManager,Path,Point);
   assert.equal(calls,1);
   const at=+output.refreshAfterDate;
   assert(at>=before+delay*1000 && at<=Date.now()+delay*1000);
@@ -69,6 +105,7 @@ async function sample(family,param,fixture,delay,battery=.8,charging=false) {
         assert(labels.includes("$28.56"));
       }
       if(mode==="process"||mode==="home")assert(labels.includes("整理学习计划"));
+      if(family.startsWith("extra")&&mode!=="process")assert(labels.includes("近 20 周"));
       if(mode==="performance"){
         assert(labels.includes("24.3 tok/s")&&labels.includes("gpt-6.3-astra"));
         for(const part of ["01/08","120K","830K","28.5M"])assert(labels.includes(part),family+part);
@@ -83,6 +120,25 @@ async function sample(family,param,fixture,delay,battery=.8,charging=false) {
       assert(off.labels.includes("暂时离线")&&!off.labels.includes("28.56"));
       const stale=await sample(family,param,{...fixture,now:fixture.now+50},1200);
       assert(stale.labels.includes("暂时离线"));
+    }
+  }
+  assert.equal(pages.size,0);
+  for(const family of ["small","medium"]){
+    for(const [i,ok] of [[0,true],[1,false],[1,true],[2,true],[3,true],[0,true]]){
+      let calls=0,result;
+      const view=["home","process","usage","performance"][i];
+      class ReadPage{
+        async loadJSON(){
+          calls++;
+          assert.equal(this.headers["X-Quota-Widget"],view);
+          if(!ok)throw Error("offline");
+          this.response={statusCode:200};return input.views[view];
+        }
+      }
+      await run({widgetFamily:family,runsInWidget:true},{widgetParameter:"轮播"},Box,colors,style,ReadPage,{setWidget:w=>result=w,complete(){}},glyph,Size,undefined,DrawContext,Rect,FileManager,Path,Point);
+      assert.equal(calls,1);
+      assert.equal(result.url,input.base+"/"+(i?"#"+view:""));
+      assert.equal(pages.get("local/ai-quota-meter-rotation-"+family+".txt"),String(ok?(i+1)%4:i));
     }
   }
   const active=input.views.home;

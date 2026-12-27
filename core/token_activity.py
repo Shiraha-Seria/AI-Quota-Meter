@@ -39,13 +39,14 @@ def _daily_totals(buckets, today):
     return daily
 
 
-def token_totals(result, today=None):
+def token_totals(result, today=None, *, calendar=False):
     """Show the latest reported day and its week, with a window anchored to today."""
     if not isinstance(result, dict):
         return None
     summary = result.get("summary")
     lifetime = _count(summary.get("lifetimeTokens")) if isinstance(summary, dict) else None
-    daily = _daily_totals(result.get("dailyUsageBuckets"), today or date.today())
+    today = today or date.today()
+    daily = _daily_totals(result.get("dailyUsageBuckets"), today)
     if not daily:
         if lifetime is None:
             return None
@@ -54,7 +55,7 @@ def token_totals(result, today=None):
     latest = max(daily)
     start = _sunday(latest)
     # Keep exact sums until output so an overflowing day still counts toward its week.
-    return {
+    totals = {
         "date": latest.isoformat(),
         "weekStart": start.isoformat(),
         "day": _count(daily[latest]),
@@ -62,6 +63,13 @@ def token_totals(result, today=None):
         "cumulative": _count(sum(daily.values())),
         "lifetime": lifetime,
     }
+    if calendar:
+        first = _sunday(today) - timedelta(weeks=51)
+        # Preserve missing cells and genuine zeros separately, without account or model metadata.
+        totals["calendar"] = dict(first=first.isoformat(), days=[
+            _count(daily.get(first + timedelta(days=i))) for i in range(52 * 7)
+        ])
+    return totals
 
 
 def _account_usage(binary, timeout=8):
@@ -90,7 +98,7 @@ def _account_usage(binary, timeout=8):
                     return
                 msg = json.loads(line)
                 if isinstance(msg, dict) and msg.get("id") == 2:
-                    totals = token_totals(msg.get("result")) if "error" not in msg else None
+                    totals = token_totals(msg.get("result"), calendar=True) if "error" not in msg else None
                     return
         except (ValueError, OSError, RecursionError):
             return
@@ -164,3 +172,29 @@ def route_text(activity):
     if reported:
         return f"{sampled} → {reported}" if sampled and sampled != reported else reported
     return "未报告" + (f" · 采样 {sampled}" if sampled else "")
+
+
+def draw_token_trend(canvas, totals, left, bottom, color, dim):
+    """Last 28 days, with breaks for days the account has not reported."""
+    days = ((totals or {}).get("calendar") or {}).get("days")
+    if not days:
+        return False
+    stop = next((i + 1 for i in range(len(days) - 1, -1, -1) if days[i] is not None), 0)
+    if not stop:
+        return False
+    recent = days[max(0, stop - 28):stop]
+    peak = max(n or 0 for n in recent) or 1
+    canvas.create_line(left, bottom, left+243, bottom, fill=dim)
+    prev = None
+    for index, value in enumerate(recent):
+        if value is None:
+            prev = None
+            continue
+        x = left + (28 - len(recent) + index) * 9
+        y = bottom - round(17 * value / peak)
+        if prev:
+            canvas.create_line(*prev, x, y, fill=color, width=2, capstyle="round")
+        r = 2.4 if index == len(recent)-1 else 1.3
+        canvas.create_oval(x-r, y-r, x+r, y+r, fill=color, outline="")
+        prev = x, y
+    return True
