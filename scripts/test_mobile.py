@@ -74,6 +74,25 @@ class Routes(unittest.TestCase):
         self.assertEqual(script.count(b"new Request("), 1)
         self.assertNotIn("/widget.js", serve.assets("http://127.0.0.1:1234"))
 
+    def test_installed_widget_without_trend_header(self):
+        headers = {**AUTH, "X-Quota-Widget-Version": "2.4", "X-Quota-Launch": "widget"}
+        for view in VIEWS:
+            with self.subTest(view=view):
+                payload = self.request(headers={**headers, "X-Quota-Widget": view})
+                self.assertNotIn(b'"calendar"', payload)
+                activity = json.loads(payload)["desktop"].get("activity") or {}
+                if view.endswith("process"):
+                    self.assertFalse(activity)
+                elif view == "home":
+                    self.assertEqual(len(activity["weekly"]), 20)
+                    self.assertFalse({"tokens", "sampledModel", "reportedModel"} & activity.keys())
+                else:
+                    self.assertEqual(len(activity["tokens"]["trend"]), 20)
+
+        for extra in ({"X-Quota-Widget-Version": "2.3.1"}, {"X-Quota-Trend": "off"}):
+            home = self.request(headers={**headers, "X-Quota-Widget": "home", **extra})
+            self.assertNotIn(b'"weekly"', home)
+
     def test_views(self):
         full = self.request(headers={**AUTH, "Accept-Encoding": "gzip"})
         self.assertTrue(json.loads(full)["demo"])

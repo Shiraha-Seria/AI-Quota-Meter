@@ -132,7 +132,10 @@ def handler(host, login, read):
             try:
                 snap = read()
                 if views:
-                    snap = widget_view(snap, views[0], chart=self.headers.get("X-Quota-Trend") == "week")
+                    # Installed 2.4 scripts may send only the headers from the first assignment.
+                    trend = self.headers.get("X-Quota-Trend")
+                    chart = trend == "week" or (trend is None and self.headers.get("X-Quota-Widget-Version") == "2.4")
+                    snap = widget_view(snap, views[0], chart=chart)
                 data = json.dumps(snap, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
             except (OSError, ValueError, TypeError, KeyError, OverflowError):
                 return self.reply(503)

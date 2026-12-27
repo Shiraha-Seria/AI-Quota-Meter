@@ -79,15 +79,18 @@ const rendered=[];
 let checks=0;
 async function sample(family,param,fixture,delay,battery=.8,charging=false) {
   const view=(family.startsWith("extra")?"wide-":"")+variants[param];
-  let calls=0,output;
+  let calls=0,output,trend;
   class Request {
+    // Native bridge properties can return a copy.
+    set headers(value){this.fields={...value}}
+    get headers(){return {...this.fields}}
     constructor(url){assert.equal(url,input.base+"/api/status");calls++}
     async loadJSON(){
       assert.equal(this.headers["X-Quota-View"],"1");
       assert.equal(this.headers["X-Quota-Widget"],view);
       assert.equal(this.headers["X-Quota-Widget-Version"],"2.4");
       assert.equal(this.headers["X-Quota-Launch"],"widget");
-      assert.equal(this.headers["X-Quota-Trend"],!family.startsWith("extra")&&param!=="任务"?"week":undefined);
+      trend=this.headers["X-Quota-Trend"];
       assert.equal(this.onRedirect({}),null);
       assert.equal(this.timeoutInterval,7);
       if(!fixture)throw Error("offline");
@@ -99,6 +102,8 @@ async function sample(family,param,fixture,delay,battery=.8,charging=false) {
     {complete(){},setWidget:w=>{output=w}},glyph,Size,
     {batteryLevel:()=>battery,isCharging:()=>charging,isFullyCharged:()=>false},DrawContext,Rect,FileManager,Path,Point);
   assert.equal(calls,1);
+  // Assertions inside loadJSON are caught as network failures by the script.
+  assert.equal(trend,!family.startsWith("extra")&&param!=="任务"?"week":undefined);
   const at=+output.refreshAfterDate;
   assert(at>=before+delay*1000 && at<=Date.now()+delay*1000);
   assert(output.url.startsWith(input.base+"/"));

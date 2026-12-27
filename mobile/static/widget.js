@@ -81,8 +81,10 @@ let state;
 try{
   if(!/^https:\/\/[a-z0-9.-]+\.ts\.net:8443$/i.test(base))throw Error();
   const query=new Request(base+"/api/status");
-  query.headers={"X-Quota-View":"1","X-Quota-Widget":wide?"wide-"+key:key,"X-Quota-Widget-Version":"2.4","X-Quota-Launch":config.runsInWidget?"widget":"preview","Cache-Control":"no-cache"};
-  if(!wide&&key!=="process")query.headers["X-Quota-Trend"]="week";
+  // Build the complete dictionary before passing it to the native request.
+  const headers={"X-Quota-View":"1","X-Quota-Widget":wide?"wide-"+key:key,"X-Quota-Widget-Version":"2.4","X-Quota-Launch":config.runsInWidget?"widget":"preview","Cache-Control":"no-cache"};
+  if(!wide&&key!=="process")headers["X-Quota-Trend"]="week";
+  query.headers=headers;
   query.timeoutInterval=7;
   query.onRedirect=()=>null;
   const result=await query.loadJSON();
